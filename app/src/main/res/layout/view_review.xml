@@ -9,21 +9,27 @@
     <androidx.media3.ui.PlayerView
         android:id="@+id/playerView"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
         app:resize_mode="zoom"
         app:surface_type="surface_view"
         app:keep_content_on_player_reset="true"
-        app:use_controller="false" />
+        app:use_controller="false"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/reviewToolbar" />
 
     <de.codinix.videoeditor.SafeZoneView
         android:id="@+id/reviewSafeZone"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="0dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/reviewToolbar" />
 
     <de.codinix.videoeditor.whisper.CaptionView
         android:id="@+id/captionView"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="0dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/reviewToolbar" />
 
     <ImageView
         android:id="@+id/playIcon"
