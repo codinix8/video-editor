@@ -300,4 +300,12 @@
     <string name="err_overlay_no_audio">لا يوجد صوت في الطبقة</string>
     <string name="err_no_segments">لا يوجد تسجيل للتصدير</string>
     <string name="err_unknown">خطأ غير معروف</string>
+    <string name="trim_title">قصّ</string>
+    <string name="trim_pick_hint">أي مقطع؟</string>
+    <string name="trim_segment_label">المقطع %1$d</string>
+    <string name="trim_trimmed">مقصوص</string>
+    <string name="trim_keep">الإبقاء على %1$s · قصّ %2$s من البداية و%3$s من النهاية</string>
+    <string name="trim_hint">اسحب المقبضين. ارفع إصبعك فوق الشريط للضبط الدقيق.</string>
+    <string name="trim_apply">تطبيق</string>
+    <string name="trim_reset">إعادة تعيين</string>
 </resources>

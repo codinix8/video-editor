@@ -40,6 +40,22 @@ import java.util.concurrent.Executors
 @OptIn(UnstableApi::class)
 class Exporter(private val context: Context) {
 
+    /** Ein Segment im Export: Datei plus Zuschnitt (Startversatz und wirksame Dauer). */
+    data class Clip(val file: File, val inMs: Long = 0L, val durationMs: Long = 0L) {
+        val trimmed get() = inMs > 0 || (durationMs > 0 && durationMs < VideoConcat.durationUs(file) / 1000 - 50)
+        fun mediaItem(): MediaItem {
+            val b = MediaItem.Builder().setUri(Uri.fromFile(file))
+            if (inMs > 0 || durationMs > 0) {
+                val cc = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(inMs)
+                if (durationMs > 0) cc.setEndPositionMs(inMs + durationMs)
+                b.setClippingConfiguration(cc.build())
+            }
+            return b.build()
+        }
+        /** Wirksame Dauer in µs (Zuschnitt eingerechnet). */
+        fun durationUs(): Long = if (durationMs > 0) durationMs * 1000 else VideoConcat.durationUs(file)
+    }
+
     /**
      * Ton eines Video-Overlays, der unter die Aufnahme gemischt wird.
      * Das Overlay-Video begann bei [startOffsetMs] der Gesamtaufnahme und läuft
@@ -114,14 +130,21 @@ class Exporter(private val context: Context) {
     var micGains: List<Float> = emptyList()
 
     fun export(
-        segments: List<File>, targetHeight: Int?, listener: Listener,
+        files: List<File>, targetHeight: Int?, listener: Listener,
+        audioMix: List<AudioMix> = emptyList(),
+        micGain: Float = 1f
+    ) = exportClips(files.map { Clip(it) }, targetHeight, listener, audioMix, micGain)
+
+    fun exportClips(
+        segments: List<Clip>, targetHeight: Int?, listener: Listener,
         audioMix: List<AudioMix> = emptyList(),
         micGain: Float = 1f
     ) {
         if (segments.isEmpty()) { listener.onError(context.getString(R.string.err_no_segments)); return }
         val outFile = File(context.cacheDir, "export_${System.currentTimeMillis()}.mp4")
+        val anyTrim = segments.any { it.trimmed }
 
-        val info = VideoConcat.inspect(segments.first())
+        val info = VideoConcat.inspect(segments.first().file)
         // Sichtbare Höhe berücksichtigt die Rotation (Hochkant: Breite/Höhe vertauscht).
         val visibleHeight = if (info.rotation == 90 || info.rotation == 270) info.width else info.height
         val needsScale = targetHeight != null && targetHeight < visibleHeight
@@ -131,7 +154,7 @@ class Exporter(private val context: Context) {
             listener.onProgress(0)
             worker.execute {
                 try {
-                    val totalMs = segments.sumOf { VideoConcat.durationUs(it) } / 1000
+                    val totalMs = segments.sumOf { it.durationUs() } / 1000
                     val wav = File(context.cacheDir, "ovl_mix_${System.currentTimeMillis()}.wav")
                     val wavs = if (renderMixWav(context, audioMix, totalMs, wav)) listOf(wav) else emptyList()
                     main.post { transform(segments, targetHeight, outFile, listener, wavs, micGain) }
@@ -142,14 +165,15 @@ class Exporter(private val context: Context) {
             }
             return
         }
-        if (!isUnity(micGain) || micGains.any { !isUnity(it) } || captions.isNotEmpty() || postOverlays.isNotEmpty()) {
+        if (anyTrim || !isUnity(micGain) || micGains.any { !isUnity(it) } || captions.isNotEmpty() || postOverlays.isNotEmpty()) {
             transform(segments, targetHeight, outFile, listener, emptyList(), micGain)
             return
         }
-        if (!needsScale && VideoConcat.canFastConcat(segments)) {
+        val files = segments.map { it.file }
+        if (!needsScale && VideoConcat.canFastConcat(files)) {
             worker.execute {
                 try {
-                    VideoConcat.concat(segments, outFile) { p -> main.post { listener.onProgress(p) } }
+                    VideoConcat.concat(files, outFile) { p -> main.post { listener.onProgress(p) } }
                     val uri = saveToGallery(outFile)
                     outFile.delete()
                     main.post { listener.onDone(uri) }
@@ -164,7 +188,7 @@ class Exporter(private val context: Context) {
     }
 
     private fun transform(
-        segments: List<File>, targetHeight: Int?, outFile: File, listener: Listener,
+        segments: List<Clip>, targetHeight: Int?, outFile: File, listener: Listener,
         audioWavs: List<File> = emptyList(),
         micGain: Float = 1f
     ) {
@@ -174,7 +198,7 @@ class Exporter(private val context: Context) {
         fun micProcessorsFor(i: Int) = gainProcessors(micGains.getOrNull(i) ?: micGain)
 
         // Ausgabegröße (aufrecht) für die Untertitel-Bitmaps
-        val info0 = VideoConcat.inspect(segments.first())
+        val info0 = VideoConcat.inspect(segments.first().file)
         val rot = info0.rotation == 90 || info0.rotation == 270
         val visW = if (rot) info0.height else info0.width
         val visH = if (rot) info0.width else info0.height
@@ -192,8 +216,8 @@ class Exporter(private val context: Context) {
                 val overlay = de.codinix.videoeditor.whisper.CaptionOverlay(captions, captionSettings, outW, outH, offsetUs)
                 effects.add(androidx.media3.effect.OverlayEffect(com.google.common.collect.ImmutableList.of<androidx.media3.effect.TextureOverlay>(overlay)))
             }
-            offsetUs += VideoConcat.durationUs(f)
-            EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(f)))
+            offsetUs += f.durationUs()
+            EditedMediaItem.Builder(f.mediaItem())
                 .setEffects(Effects(micProcessorsFor(i), effects))
                 .build()
         }

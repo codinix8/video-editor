@@ -295,4 +295,12 @@
     <string name="err_overlay_no_audio">لایه صدا ندارد</string>
     <string name="err_no_segments">ضبطی برای خروجی وجود ندارد</string>
     <string name="err_unknown">خطای ناشناخته</string>
+    <string name="trim_title">برش</string>
+    <string name="trim_pick_hint">کدام بخش؟</string>
+    <string name="trim_segment_label">بخش %1$d</string>
+    <string name="trim_trimmed">برش‌خورده</string>
+    <string name="trim_keep">نگه‌داشتن %1$s · حذف %2$s از ابتدا، %3$s از انتها</string>
+    <string name="trim_hint">دستگیره‌ها را بکش. برای تنظیم دقیق انگشت را بالای نوار ببر.</string>
+    <string name="trim_apply">اعمال</string>
+    <string name="trim_reset">بازنشانی</string>
 </resources>

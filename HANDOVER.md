@@ -148,3 +148,23 @@ Die Webseite bleibt reines HTML, alle `docs/*.md` sind per Glob ausgeschlossen.
 - Offen beim Owner: `MainActivity.kt`-Aufteilung ([Vorschlag](docs/MAINACTIVITY_SPLIT.md)), Impressumsdaten, `build-test-lint` als Pflichtprüfung.
 
 **Nächste Schritte:** Tag `v1.1.5` → interner/geschlossener Test → Z1–Z7 ablesen → Produktionsantrag; PR-6-Plan wählen; danach 1.1.6 umsetzen.
+
+**Aktueller Stand (2026-12-05, Owner-Chat, direkter Weg auf Wunsch des Owners):**
+- **Play: Produktionszugang ist erteilt** (Google-Mail "granted Google Play production access", nach dem zweiten
+  Antrag vom 2026-11-12/16 mit zwei QA-Berichten und dem Tester-Update 1.1.4). Der Produktions-Track ist frei;
+  ob der erste Produktions-Release bereits ausgerollt wurde, hat der Owner noch nicht bestätigt (Empfehlung:
+  Trader-Status erst mit Firmendaten setzen, dann 1.1.x als gestaffelter Rollout 20 % → 100 %).
+- Händlerstatus (EU/DSA): der Owner will Firmendaten statt Privatdaten anzeigen; Browser-Agent-Auftrag im Chat
+  übergeben (Kontodetails → Händlerstatus "trader" → Store-Kontaktdaten). Firmendaten noch offen.
+- **Apple-Design-Konzept** (Hub-Skills `apple-design`, `mobile-native`, `ui-cheatsheet` aus `codinix8/ai-nation`):
+  Mockups und Konzeptpapier auf Branch `concept/apple-design-2026-12`
+  (`docs/concepts/2026-12-05-apple-design-konzept.md`). Owner: "sehr schön"; Fragen 1–4 dort noch offen.
+- **PR #74 `agent/trim-and-loop-audio` (1.1.6, versionCode 85):** Segmente am Anfang/Ende kürzen (nicht zerstörend,
+  Filmstreifen mit zwei Griffen, Feinsteuerung, Rückgängig; langes Drücken auf Speichern kürzt das letzte Segment)
+  und Fix für das Ticken des Overlay-Tons beim zweiten Schleifendurchlauf der Review. Wartet auf CI, Owner-Test im
+  internen Test und Merge. Damit ist `v1.1.5` übersprungen: 85 ist der erste Store-Build nach 82.
+- Der Owner verlangt: Dokumentation nach jedem Schritt vollständig nachziehen (Aussage im Chat 2026-12-05).
+
+**Nächste Schritte:** CI für PR #74 → Owner testet 85 im internen Test → Merge → Tag `v1.1.6` → Produktion
+(gestaffelt). Parallel: Firmendaten für Händlerstatus und Impressum; Antworten auf die vier Konzeptfragen; danach
+1.1.6-Polish/Apple-Design-Umsetzung in den im Konzept vorgeschlagenen Versionen.

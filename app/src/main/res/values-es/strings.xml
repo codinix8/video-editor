@@ -295,4 +295,12 @@
     <string name="err_overlay_no_audio">La superposición no tiene audio</string>
     <string name="err_no_segments">No hay grabación para exportar</string>
     <string name="err_unknown">Error desconocido</string>
+    <string name="trim_title">Recortar</string>
+    <string name="trim_pick_hint">¿Qué segmento?</string>
+    <string name="trim_segment_label">Segmento %1$d</string>
+    <string name="trim_trimmed">recortado</string>
+    <string name="trim_keep">Conservar %1$s · quitar %2$s al inicio, %3$s al final</string>
+    <string name="trim_hint">Arrastra los tiradores. Sube el dedo por encima de la tira para un ajuste fino.</string>
+    <string name="trim_apply">Aplicar</string>
+    <string name="trim_reset">Restablecer</string>
 </resources>

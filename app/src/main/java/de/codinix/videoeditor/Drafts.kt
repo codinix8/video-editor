@@ -92,6 +92,9 @@ class DraftStore(context: Context) {
         return out
     }
 
+    /** Zuschnitt eines Segments: Startversatz in der Datei und Dateilänge (0 / = Dauer = ungekürzt). */
+    data class Trim(val inMs: Long, val srcDurationMs: Long)
+
     class Loaded(
         val segments: List<Pair<File, Long>>,
         val micGains: List<Float>,
@@ -102,7 +105,8 @@ class DraftStore(context: Context) {
         val captions: List<de.codinix.videoeditor.whisper.Caption> = emptyList(),
         val captionSettings: de.codinix.videoeditor.whisper.CaptionSettings = de.codinix.videoeditor.whisper.CaptionSettings(),
         val mosaic: de.codinix.videoeditor.overlay.Mosaic? = null,
-        val reviewTexts: List<de.codinix.videoeditor.whisper.ReviewText> = emptyList()
+        val reviewTexts: List<de.codinix.videoeditor.whisper.ReviewText> = emptyList(),
+        val trims: List<Trim> = emptyList()
     )
 
     fun list(): List<Info> = root.listFiles()?.mapNotNull { dir ->
@@ -128,7 +132,8 @@ class DraftStore(context: Context) {
         mosaic: de.codinix.videoeditor.overlay.Mosaic? = null,
         reviewTexts: List<de.codinix.videoeditor.whisper.ReviewText> = emptyList(),
         micGains: List<Float> = emptyList(),
-        auto: Boolean = false
+        auto: Boolean = false,
+        trims: List<Trim> = emptyList()
     ): Info {
         val id = System.currentTimeMillis().toString()
         val dir = File(root, id).apply { mkdirs() }
@@ -137,7 +142,8 @@ class DraftStore(context: Context) {
         segments.forEachIndexed { i, (file, dur) ->
             val dest = File(dir, "seg_$i.mp4")
             if (!file.renameTo(dest)) { file.copyTo(dest, overwrite = true); file.delete() }
-            segArr.put(JSONObject().put("file", dest.name).put("durationMs", dur).put("micGain", (micGains.getOrNull(i) ?: 1f).toDouble()))
+            segArr.put(JSONObject().put("file", dest.name).put("durationMs", dur).put("micGain", (micGains.getOrNull(i) ?: 1f).toDouble())
+                .put("inMs", trims.getOrNull(i)?.inMs ?: 0L).put("srcDurationMs", trims.getOrNull(i)?.srcDurationMs ?: dur))
         }
 
         val ovArr = JSONArray()
@@ -231,7 +237,8 @@ class DraftStore(context: Context) {
             if (!src.exists()) continue
             val dest = File(dir, "seg_$i.mp4")
             if (!src.renameTo(dest)) { src.copyTo(dest, overwrite = true); src.delete() }
-            segArr.put(JSONObject().put("file", dest.name).put("durationMs", o.getLong("durationMs")).put("micGain", o.optDouble("micGain", 1.0)))
+            segArr.put(JSONObject().put("file", dest.name).put("durationMs", o.getLong("durationMs")).put("micGain", o.optDouble("micGain", 1.0))
+                .put("inMs", o.optLong("inMs", 0L)).put("srcDurationMs", o.optLong("srcDurationMs", o.getLong("durationMs"))))
         }
         if (segArr.length() == 0) { dir.deleteRecursively(); return null }
         val ovArr = JSONArray()
@@ -301,6 +308,7 @@ class DraftStore(context: Context) {
         val segs = j.getJSONArray("segments")
         val segments = ArrayList<Pair<File, Long>>()
         val micGains = ArrayList<Float>()
+        val trims = ArrayList<Trim>()
         for (i in 0 until segs.length()) {
             val o = segs.getJSONObject(i)
             val src = File(info.dir, o.getString("file"))
@@ -308,6 +316,7 @@ class DraftStore(context: Context) {
             if (!src.renameTo(dest)) { src.copyTo(dest, overwrite = true) }
             segments.add(dest to o.getLong("durationMs"))
             micGains.add(o.optDouble("micGain", 1.0).toFloat())
+            trims.add(Trim(o.optLong("inMs", 0L), o.optLong("srcDurationMs", o.getLong("durationMs"))))
         }
         val ovs = j.getJSONArray("overlays")
         val overlays = ArrayList<Overlay>()
@@ -370,7 +379,7 @@ class DraftStore(context: Context) {
         val loaded = Loaded(segments, micGains, overlays, j.getInt("lensFacing"), quality, tracks,
             de.codinix.videoeditor.whisper.Caption.listFromJson(j.optJSONArray("captions")),
             de.codinix.videoeditor.whisper.CaptionSettings.fromJson(j.optJSONObject("captionSettings")), mosaic,
-            de.codinix.videoeditor.whisper.ReviewText.listFromJson(j.optJSONArray("reviewTexts")))
+            de.codinix.videoeditor.whisper.ReviewText.listFromJson(j.optJSONArray("reviewTexts")), trims)
         delete(info)
         return loaded
     }
