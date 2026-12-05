@@ -145,4 +145,8 @@ Die Webseite bleibt reines HTML; alle `docs/*.md` sind per Glob ausgeschlossen.
 - Offen: zwei PR-6-Pläne (docs/DECISIONS.md); Apple-Design-Konzept nur auf Branch `concept/apple-design-2026-12`; Impressum; Konzeptfragen 1–4.
 - Der Owner verlangt, die Dokumentation nach jedem Schritt vollständig nachzuziehen (Chat, 05.12.).
 
+**Update 2026-12-05 (abends):** Owner-Freigabe ("ok") → PR #74 gemergt (`986d37b`). Der Tag `v1.1.6` ließ sich
+aus der Sitzung nicht pushen (Git-Proxy weist Tag-Refs ab); Store-Build per `workflow_dispatch` auf `main`:
+**release-1.1.6-11** (`BabaCut-1.1.6.aab`, versionCode 85). Tag `v1.1.6` bitte vom Owner/Hub auf `986d37b` setzen.
+
 **Nächste Schritte:** interner Test von 1.1.6 durch den Owner → Tag `v1.1.6` → gestaffelter Rollout. Parallel: Firmendaten (Händlerstatus, Impressum), PR-6-Plan wählen, Apple-Design nach Konzept.
