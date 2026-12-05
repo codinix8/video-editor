@@ -44,6 +44,19 @@ class TimelineRemap private constructor(private val spans: List<Span>) {
             }
             return TimelineRemap(spans)
         }
+
+        /** Quellposition zur Zeit [atMs] laut Protokoll (mit Sprüngen). */
+        fun sourcePosAt(events: List<VideoOverlay.Event>, durationMs: Long, atMs: Long): Long {
+            var pos = 0L
+            for (i in events.indices) {
+                val from = events[i].atMs
+                if (from >= atMs) break
+                events[i].seekMs?.let { pos = it }
+                val to = if (i + 1 < events.size) minOf(events[i + 1].atMs, atMs) else atMs
+                if (events[i].playing && to > from) pos += to - from
+            }
+            return if (durationMs > 0) pos % durationMs else pos
+        }
     }
 
     val totalMs: Long get() = spans.lastOrNull()?.let { it.newStart + (it.oldEnd - it.oldStart) } ?: 0L
@@ -99,20 +112,5 @@ class TimelineRemap private constructor(private val spans: List<Span>) {
         // Führende „inaktiv“-Einträge entfernen
         while (out.isNotEmpty() && !out.first().playing && out.first().gain == 0f) out.removeAt(0)
         return out
-    }
-
-    companion object {
-        /** Quellposition zur Zeit [atMs] laut Protokoll (mit Sprüngen). */
-        fun sourcePosAt(events: List<VideoOverlay.Event>, durationMs: Long, atMs: Long): Long {
-            var pos = 0L
-            for (i in events.indices) {
-                val from = events[i].atMs
-                if (from >= atMs) break
-                events[i].seekMs?.let { pos = it }
-                val to = if (i + 1 < events.size) minOf(events[i + 1].atMs, atMs) else atMs
-                if (events[i].playing && to > from) pos += to - from
-            }
-            return if (durationMs > 0) pos % durationMs else pos
-        }
     }
 }

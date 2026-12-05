@@ -308,6 +308,7 @@ class DraftStore(context: Context) {
         val segs = j.getJSONArray("segments")
         val segments = ArrayList<Pair<File, Long>>()
         val micGains = ArrayList<Float>()
+        val trims = ArrayList<Trim>()
         for (i in 0 until segs.length()) {
             val o = segs.getJSONObject(i)
             val src = File(info.dir, o.getString("file"))
@@ -315,6 +316,7 @@ class DraftStore(context: Context) {
             if (!src.renameTo(dest)) { src.copyTo(dest, overwrite = true) }
             segments.add(dest to o.getLong("durationMs"))
             micGains.add(o.optDouble("micGain", 1.0).toFloat())
+            trims.add(Trim(o.optLong("inMs", 0L), o.optLong("srcDurationMs", o.getLong("durationMs"))))
         }
         val ovs = j.getJSONArray("overlays")
         val overlays = ArrayList<Overlay>()
