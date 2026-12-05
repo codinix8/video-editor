@@ -308,4 +308,22 @@
     <string name="trim_hint">اسحب المقبضين. ارفع إصبعك فوق الشريط للضبط الدقيق.</string>
     <string name="trim_apply">تطبيق</string>
     <string name="trim_reset">إعادة تعيين</string>
+    <string name="tool_flip">قلب</string>
+    <string name="tool_res">الدقة</string>
+    <string name="tool_filter">مرشّح</string>
+    <string name="tool_image">صورة</string>
+    <string name="tool_video">فيديو</string>
+    <string name="tool_text">نص</string>
+    <string name="tool_tile">بلاطة</string>
+    <string name="tool_mosaic">فسيفساء</string>
+    <string name="tool_mic">ميكروفون</string>
+    <string name="tool_monitor">استماع</string>
+    <string name="tool_captions">ترجمة</string>
+    <string name="tool_sound">صوت</string>
+    <string name="tool_cut">قصّ</string>
+    <string name="tool_save">حفظ</string>
+    <string name="pro_tagline">كل شيء مفتوح. لا شيء يُرفع.</string>
+    <string name="pro_badge_trial">%1$d أيام مجانًا</string>
+    <string name="pro_cta_trial">ابدأ التجربة المجانية</string>
+    <string name="pro_cta_buy">متابعة</string>
 </resources>

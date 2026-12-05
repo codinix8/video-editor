@@ -12,6 +12,7 @@
         android:layout_height="match_parent"
         app:resize_mode="zoom"
         app:surface_type="surface_view"
+        app:keep_content_on_player_reset="true"
         app:use_controller="false" />
 
     <de.codinix.videoeditor.SafeZoneView
@@ -36,124 +37,88 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="140dp"
+        android:background="@drawable/bg_scrim_top"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="320dp"
+        android:background="@drawable/bg_scrim_bottom"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
     <de.codinix.videoeditor.SegmentProgressView
         android:id="@+id/reviewBar"
         android:layout_width="0dp"
-        android:layout_height="6dp"
+        android:layout_height="4dp"
         android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="10dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- Kopfzeile: Zurück · Zeit · Untertitel bearbeiten · Entwurf speichern -->
     <ImageButton
         android:id="@+id/backButton"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginTop="14dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="12dp"
         android:background="@drawable/bg_round_button"
         android:contentDescription="@string/back_to_record"
+        android:scaleType="centerInside"
+        android:padding="9dp"
         android:src="@drawable/ic_back"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/reviewBar" />
 
     <ImageButton
-        android:id="@+id/captionsButton"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginTop="10dp"
+        android:id="@+id/saveDraftButton"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="16dp"
         android:background="@drawable/bg_round_button"
-        android:contentDescription="@string/captions"
-        android:src="@drawable/ic_captions"
+        android:contentDescription="@string/save_draft"
+        android:scaleType="centerInside"
+        android:padding="9dp"
+        android:src="@drawable/ic_save"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/saveDraftButton" />
+        app:layout_constraintTop_toTopOf="@id/backButton" />
 
     <ImageButton
         android:id="@+id/captionsEditButton"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginTop="10dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="8dp"
         android:background="@drawable/bg_round_button"
         android:contentDescription="@string/captions_edit"
+        android:scaleType="centerInside"
+        android:padding="9dp"
         android:src="@drawable/ic_captions_edit"
         android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/captionsButton" />
-
-    <ImageButton
-        android:id="@+id/reviewTextButton"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_round_button"
-        android:contentDescription="@string/add_text"
-        android:src="@drawable/ic_text"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/captionsEditButton" />
-
-    <ImageButton
-        android:id="@+id/reviewSoundButton"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_round_button"
-        android:contentDescription="@string/review_sound"
-        android:src="@drawable/ic_overlay_volume"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/reviewTextButton" />
-
-    <ImageButton
-        android:id="@+id/trimButton"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_round_button"
-        android:contentDescription="@string/trim_title"
-        android:src="@drawable/ic_cut"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/reviewSoundButton" />
-
-    <ImageButton
-        android:id="@+id/saveDraftButton"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_marginEnd="12dp"
-        android:background="@drawable/bg_round_button"
-        android:contentDescription="@string/save_draft"
-        android:src="@drawable/ic_save"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/saveDraftButton"
         app:layout_constraintTop_toTopOf="@id/backButton" />
 
     <TextView
         android:id="@+id/reviewStatus"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_height="34dp"
         android:background="@drawable/bg_pill"
+        android:gravity="center"
         android:paddingHorizontal="14dp"
-        android:paddingVertical="6dp"
         android:textColor="#FFFFFF"
-        android:textSize="14sp"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:fontFeatureSettings="tnum"
+        android:maxLines="1"
         app:layout_constraintBottom_toBottomOf="@id/backButton"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/captionsEditButton"
+        app:layout_constraintStart_toEndOf="@id/backButton"
         app:layout_constraintTop_toTopOf="@id/backButton" />
 
-    <de.codinix.videoeditor.ScrubBarView
-        android:id="@+id/scrubBar"
-        android:layout_width="0dp"
-        android:layout_height="170dp"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="4dp"
-        app:layout_constraintBottom_toTopOf="@id/reviewHint"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
-
+    <!-- Fußbereich: Hinweis · Spulleiste · Werkzeugleiste -->
     <Button
         android:id="@+id/undoButton"
         style="@style/Widget.Material3.Button.TonalButton"
@@ -162,7 +127,7 @@
         android:layout_marginBottom="8dp"
         android:text="@string/undo_delete"
         android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@id/scrubBar"
+        app:layout_constraintBottom_toTopOf="@id/reviewHint"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
@@ -170,36 +135,179 @@
         android:id="@+id/reviewHint"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_pill"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="6dp"
         android:text="@string/review_hint"
-        android:textColor="#CCFFFFFF"
+        android:textColor="#E6FFFFFF"
         android:textSize="12sp"
-        app:layout_constraintBottom_toTopOf="@id/reviewSaveButton"
+        app:layout_constraintBottom_toTopOf="@id/scrubBar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <de.codinix.videoeditor.ScrubBarView
+        android:id="@+id/scrubBar"
+        android:layout_width="0dp"
+        android:layout_height="150dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="10dp"
+        app:layout_constraintBottom_toTopOf="@id/reviewToolbar"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
     <ImageButton
         android:id="@+id/reviewDeleteButton"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_marginStart="32dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:background="@drawable/bg_round_button"
         android:contentDescription="@string/delete_last"
+        android:scaleType="centerInside"
+        android:padding="8dp"
         android:src="@drawable/ic_backspace"
-        app:layout_constraintBottom_toBottomOf="@id/reviewSaveButton"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@id/reviewSaveButton" />
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/reviewToolbar"
+        app:layout_constraintStart_toStartOf="parent" />
 
-    <ImageButton
-        android:id="@+id/reviewSaveButton"
-        android:layout_width="64dp"
-        android:layout_height="64dp"
-        android:layout_marginEnd="32dp"
-        android:layout_marginBottom="44dp"
-        android:background="@drawable/bg_round_button_accent"
-        android:contentDescription="@string/save"
-        android:src="@drawable/ic_check"
+    <LinearLayout
+        android:id="@+id/reviewToolbar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="36dp"
+        android:background="@drawable/bg_glass_bar"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="8dp"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+                <ImageButton
+                    android:id="@+id/captionsButton"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/captions_title"
+                    android:scaleType="centerInside"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_captions" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tool_captions"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+                <ImageButton
+                    android:id="@+id/reviewTextButton"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/add_text"
+                    android:scaleType="centerInside"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_text" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tool_text"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+                <ImageButton
+                    android:id="@+id/reviewSoundButton"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/review_sound"
+                    android:scaleType="centerInside"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_overlay_volume" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tool_sound"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+                <ImageButton
+                    android:id="@+id/trimButton"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/trim_title"
+                    android:scaleType="centerInside"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_cut" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tool_cut"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+                <ImageButton
+                    android:id="@+id/reviewSaveButton"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_solid_white"
+                    android:contentDescription="@string/save"
+                    android:scaleType="centerInside"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_check"
+                app:tint="#141414" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tool_save"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+    </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

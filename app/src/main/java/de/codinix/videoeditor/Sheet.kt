@@ -62,18 +62,18 @@ class Sheet(private val ctx: Context) {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 2, pad, pad)
             background = GradientDrawable().apply {
-                setColor(BG); cornerRadii = floatArrayOf(24 * dp, 24 * dp, 24 * dp, 24 * dp, 0f, 0f, 0f, 0f)
+                setColor(BG); cornerRadii = floatArrayOf(26 * dp, 26 * dp, 26 * dp, 26 * dp, 0f, 0f, 0f, 0f); setStroke((0.5f * dp).toInt().coerceAtLeast(1), 0x29FFFFFF)
             }
         }
         // Griff
         root.addView(View(ctx).apply {
             layoutParams = LinearLayout.LayoutParams((40 * dp).toInt(), (4 * dp).toInt()).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = (10 * dp).toInt() }
-            background = GradientDrawable().apply { setColor(0x55FFFFFF); cornerRadius = 2 * dp }
+            background = GradientDrawable().apply { setColor(0x59FFFFFF); cornerRadius = 3 * dp }
         })
         // Titelzeile mit X
         val head = FrameLayout(ctx)
         head.addView(TextView(ctx).apply {
-            text = title ?: ""; textSize = 18f; setTextColor(Color.WHITE); typeface = android.graphics.Typeface.DEFAULT_BOLD
+            text = title ?: ""; textSize = 22f; letterSpacing = -0.02f; setTextColor(Color.WHITE); typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setPadding((40 * dp).toInt(), (6 * dp).toInt(), (40 * dp).toInt(), (6 * dp).toInt())
         }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         head.addView(ImageButton(ctx).apply {
@@ -148,13 +148,16 @@ class Sheet(private val ctx: Context) {
     fun show(): BottomSheetDialog = create().also { it.show() }
 
     companion object {
-        const val BG = 0xFF161823.toInt()
-        const val CARD = 0xFF262833.toInt()
+        /** Sheet-Material nach Apple-Design-Konzept: dunkles, leicht durchscheinendes Glas. */
+        const val BG = 0xF21A1B24.toInt()
+        const val CARD = 0x14FFFFFF
         const val ACCENT = 0xFFFE2C55.toInt()
+        /** Systemgrün für Schalter (iOS-Konvention). */
+        const val GREEN = 0xFF34C759.toInt()
 
         /** Abschnittsüberschrift im Stil der Karten. */
         fun header(ctx: Context, text: CharSequence): TextView = TextView(ctx).apply {
-            this.text = text; textSize = 12.5f; setTextColor(0xFF9A9BA6.toInt()); isAllCaps = false
+            this.text = text; textSize = 12.5f; setTextColor(0x8CFFFFFF.toInt()); isAllCaps = true; letterSpacing = 0.04f; typeface = android.graphics.Typeface.DEFAULT_BOLD
             val dp = ctx.resources.displayMetrics.density
             setPadding(0, (18 * dp).toInt(), 0, (6 * dp).toInt())
         }
