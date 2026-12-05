@@ -6,6 +6,8 @@ Build history: README "Stand" table. Source of the items below: HANDOVER.md §5�
 Finished items: [`docs/DONE.md`](DONE.md) (append-only log; do not add "Done" items here).
 
 ## Now
+- [ ] PR #74 is merged on `main` (986d37b, versionCode 85 / 1.1.6): trim and loop-audio fix. Next: owner test on the internal track, then tag `v1.1.6` on the checked `main` state (owner decision), then a staged production rollout. `v1.1.5` was never tagged; the 1.1.5 items below are superseded by this item.
+- [ ] Owner: company data for the trader status (EU DSA) and the imprint; answers to the four open questions of the Apple design concept (branch `concept/apple-design-2026-12`; not on `main`).
 - [ ] Re-apply for Play production access from ~2026-11-09. Draft updated to 1.1.5 / versionCode 84 (2026-11-13,
       task f16621ce): `docs/PLAY_PRODUCTION_APPLICATION.md` with a German owner runbook (Console paths for Z1–Z7,
       confirmations K1–K8, answers already known from the record). Owner reads the values only after 1.1.5 is in

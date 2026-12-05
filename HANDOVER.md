@@ -33,7 +33,7 @@ Zielgruppe: Creator; wichtig ist die persische Community (Farsi-Oberfläche, Nam
 - Build dauert ~4,5 min. Gradle-Build-Cache ist aus (lieferte veraltete Zwischenstände). API: compileSdk/targetSdk 36,
   minSdk 26, AGP 8.7.3 (`android.suppressUnsupportedCompileSdk=36`), NDK 27.2.12479018, CMake 3.22.1,
   Submodule `third_party/whisper.cpp` v1.9.4, 16-KB-Page-Size-Linkerflags gesetzt, kein R8/Minify.
-- Versionierung: `versionCode` **84** / `versionName` **1.1.5** auf `main` (noch nicht getaggt; im Play-Store 81). Regel: ein Code je Play-Upload.
+- Versionierung: `versionCode` **85** / `versionName` **1.1.6** auf `main` (PR #74 gemergt, noch nicht getaggt; im Play-Store 81). Regel: ein Code je Play-Upload.
 - **Wichtig für Tests auf dem Nutzer-Handy**: Die App ist dort über den **Play Store (interner Test)** installiert.
   GitHub-APKs haben eine andere Signatur und lassen sich nicht darüber installieren → neue Builds immer als
   `.aab` in den internen Test laden.
@@ -118,8 +118,8 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
 
 ## 7. Offene Punkte / Ideen
 
-- Weg zur Produktion: Tag `v1.1.5` (84; Owner-Entscheidung 14.11.: der Agent setzt den Tag auf den geprüften
-  main-Stand) → interner Test → geschlossener Test → Produktionsantrag. Grundlagen: [Tester-Plan](docs/CLOSED_TEST_1_1_4_PLAN.md),
+- Weg zur Produktion: interner Test von 1.1.6 (85) → Tag `v1.1.6` auf den geprüften main-Stand (Owner-Entscheidung
+  14.11. für den Tag-Schritt) → gestaffelter Rollout. `v1.1.5` (84) wurde nie getaggt. Grundlagen: [Tester-Plan](docs/CLOSED_TEST_1_1_4_PLAN.md),
   [Neuigkeiten-Text 1.1.5](docs/RELEASE_NOTES_1_1_5.md) (FA/AR liest der Owner gegen), [Testliste](docs/TEST_CHECKLIST_1_1_5.md).
 - Impressumsdaten → Webseite fertigstellen; DKIM; babacut.net-Weiterleitung.
 - Untertitel-Drift bei sehr langen Videos (Ton-Kontrolle-Meldung nur im Debug-Build) – nicht abschließend geklärt.
@@ -136,35 +136,13 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
 
 ## 9. AI Nation (since 2026-11-08)
 
-Agent rules: [CLAUDE.md](CLAUDE.md). Record map, conflict-free record rules and English state summary:
-[docs/AI_NATION.md](docs/AI_NATION.md). Roadmap, decisions, knowledge, known issues, done log ([docs/DONE.md](docs/DONE.md)),
-owner profile ([docs/FINETUNING.md](docs/FINETUNING.md)), troubleshooting, concepts, plans and the design audit live in `docs/`.
-Die Webseite bleibt reines HTML, alle `docs/*.md` sind per Glob ausgeschlossen.
+Agent rules: [CLAUDE.md](CLAUDE.md). Record map and rules: [docs/AI_NATION.md](docs/AI_NATION.md); roadmap, decisions, knowledge, known issues and done log are in `docs/`.
+Die Webseite bleibt reines HTML; alle `docs/*.md` sind per Glob ausgeschlossen.
 
-**Aktueller Stand (2026-12-03, Aufgabe ec030797):**
-- `v1.1.5` (84) ist noch nicht getaggt (`git ls-remote --tags origin` am 03.12. erneut geprüft: neuester Tag `v1.1.4`); App-Änderungen bleiben bis dahin gesperrt.
-- 1.1.6 ist fertig geplant ([docs/plans/](docs/plans/)): PR-1 → (PR-2) → PR-3 → PR-4 → PR-5 → PR-6 (oberer Scrim, A20); ein Versionscode je Play-Upload (85 = erster 1.1.6-Store-Build). Danach 1.1.7 = Export abbrechbar (PR-7a/7b).
-- **Offene Frage:** zwei PR-6-Pläne ([Vollbild](docs/plans/2026-11-15-a20-top-scrim.md), [XML-Scrim](docs/plans/2026-11-15-a20-top-scrim-pr6.md)); der Planer muss einen wählen (docs/DECISIONS.md).
-- Offen beim Owner: `MainActivity.kt`-Aufteilung ([Vorschlag](docs/MAINACTIVITY_SPLIT.md)), Impressumsdaten, `build-test-lint` als Pflichtprüfung.
+**Aktueller Stand (2026-12-05, Aufgabe fd7c0085):**
+- `main` hat versionCode 85 / 1.1.6 (PR #74: Segment-Trim, Schleifen-Audio; Merge 986d37b). Neuester Tag bleibt `v1.1.4`; `v1.1.5` wurde nie getaggt (Ursache offen; Entscheidung d44fe515).
+- Play: Produktionszugang laut Owner-Angabe im Chat am 05.12. erteilt, nicht in der Console geprüft. Händlerstatus mit Firmendaten offen.
+- Offen: zwei PR-6-Pläne (docs/DECISIONS.md); Apple-Design-Konzept nur auf Branch `concept/apple-design-2026-12`; Impressum; Konzeptfragen 1–4.
+- Der Owner verlangt, die Dokumentation nach jedem Schritt vollständig nachzuziehen (Chat, 05.12.).
 
-**Nächste Schritte:** Tag `v1.1.5` → interner/geschlossener Test → Z1–Z7 ablesen → Produktionsantrag; PR-6-Plan wählen; danach 1.1.6 umsetzen.
-
-**Aktueller Stand (2026-12-05, Owner-Chat, direkter Weg auf Wunsch des Owners):**
-- **Play: Produktionszugang ist erteilt** (Google-Mail "granted Google Play production access", nach dem zweiten
-  Antrag vom 2026-11-12/16 mit zwei QA-Berichten und dem Tester-Update 1.1.4). Der Produktions-Track ist frei;
-  ob der erste Produktions-Release bereits ausgerollt wurde, hat der Owner noch nicht bestätigt (Empfehlung:
-  Trader-Status erst mit Firmendaten setzen, dann 1.1.x als gestaffelter Rollout 20 % → 100 %).
-- Händlerstatus (EU/DSA): der Owner will Firmendaten statt Privatdaten anzeigen; Browser-Agent-Auftrag im Chat
-  übergeben (Kontodetails → Händlerstatus "trader" → Store-Kontaktdaten). Firmendaten noch offen.
-- **Apple-Design-Konzept** (Hub-Skills `apple-design`, `mobile-native`, `ui-cheatsheet` aus `codinix8/ai-nation`):
-  Mockups und Konzeptpapier auf Branch `concept/apple-design-2026-12`
-  (`docs/concepts/2026-12-05-apple-design-konzept.md`). Owner: "sehr schön"; Fragen 1–4 dort noch offen.
-- **PR #74 `agent/trim-and-loop-audio` (1.1.6, versionCode 85):** Segmente am Anfang/Ende kürzen (nicht zerstörend,
-  Filmstreifen mit zwei Griffen, Feinsteuerung, Rückgängig; langes Drücken auf Speichern kürzt das letzte Segment)
-  und Fix für das Ticken des Overlay-Tons beim zweiten Schleifendurchlauf der Review. Wartet auf CI, Owner-Test im
-  internen Test und Merge. Damit ist `v1.1.5` übersprungen: 85 ist der erste Store-Build nach 82.
-- Der Owner verlangt: Dokumentation nach jedem Schritt vollständig nachziehen (Aussage im Chat 2026-12-05).
-
-**Nächste Schritte:** CI für PR #74 → Owner testet 85 im internen Test → Merge → Tag `v1.1.6` → Produktion
-(gestaffelt). Parallel: Firmendaten für Händlerstatus und Impressum; Antworten auf die vier Konzeptfragen; danach
-1.1.6-Polish/Apple-Design-Umsetzung in den im Konzept vorgeschlagenen Versionen.
+**Nächste Schritte:** interner Test von 1.1.6 durch den Owner → Tag `v1.1.6` → gestaffelter Rollout. Parallel: Firmendaten (Händlerstatus, Impressum), PR-6-Plan wählen, Apple-Design nach Konzept.
