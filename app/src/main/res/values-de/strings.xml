@@ -295,4 +295,12 @@
     <string name="err_overlay_no_audio">Kein Ton im Overlay</string>
     <string name="err_no_segments">Keine Aufnahme zum Exportieren</string>
     <string name="err_unknown">Unbekannter Fehler</string>
+    <string name="trim_title">Kürzen</string>
+    <string name="trim_pick_hint">Welches Segment?</string>
+    <string name="trim_segment_label">Segment %1$d</string>
+    <string name="trim_trimmed">gekürzt</string>
+    <string name="trim_keep">Behalten %1$s · vorn %2$s, hinten %3$s weg</string>
+    <string name="trim_hint">Griffe ziehen. Finger über den Streifen heben für Feinarbeit.</string>
+    <string name="trim_apply">Übernehmen</string>
+    <string name="trim_reset">Zurücksetzen</string>
 </resources>

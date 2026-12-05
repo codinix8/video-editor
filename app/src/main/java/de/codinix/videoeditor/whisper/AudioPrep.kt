@@ -16,12 +16,16 @@ object AudioPrep {
     /** Nach [prepare]: Abweichungen zwischen Tonlänge und Segmentdauer (leer = alles stimmig). */
     @Volatile var lastDiagnostics: String = ""
 
-    fun prepare(segments: List<Pair<File, Long>>, cacheDir: File, onProgress: (Int) -> Unit): FloatArray {
-        val totalMs = segments.sumOf { it.second }
+    fun prepare(segments: List<Pair<File, Long>>, cacheDir: File, onProgress: (Int) -> Unit): FloatArray =
+        prepareClips(segments.map { Triple(it.first, 0L, it.second) }, cacheDir, onProgress)
+
+    /** Wie [prepare], aber je Segment (Datei, Startversatz ms, wirksame Dauer ms) – für zugeschnittene Segmente. */
+    fun prepareClips(segments: List<Triple<File, Long, Long>>, cacheDir: File, onProgress: (Int) -> Unit): FloatArray {
+        val totalMs = segments.sumOf { it.third }
         val out = FloatArray((totalMs * RATE / 1000).toInt())
         var offset = 0
         val diag = StringBuilder()
-        segments.forEachIndexed { idx, (file, durMs) ->
+        segments.forEachIndexed { idx, (file, inMs, durMs) ->
             val frames = (durMs * RATE / 1000).toInt()
             val decoded = OverlayAudioRenderer.decode(file, cacheDir)
             if (decoded != null) {
@@ -33,12 +37,13 @@ object AudioPrep {
                     val srcRate = decoded.sampleRate; val ch = decoded.channels
                     val srcFrames = decoded.frames
                     val step = srcRate.toDouble() / RATE
+                    val srcOffset = inMs * srcRate / 1000   // Zuschnitt: ab hier lesen
                     val chunk = 4096
                     val buf = ByteArray((chunk * step).toInt() * ch * 2 + ch * 2 * 4)
                     var i = 0
                     while (i < frames) {
                         val n = minOf(chunk, frames - i)
-                        val srcStart = (i * step).toLong()
+                        val srcStart = srcOffset + (i * step).toLong()
                         val need = (n * step).toInt() + 2
                         val avail = (srcFrames - srcStart).coerceAtLeast(0).toInt()
                         val read = minOf(need, avail)

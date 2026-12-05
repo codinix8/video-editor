@@ -295,4 +295,12 @@
     <string name="err_overlay_no_audio">Pas de son dans la superposition</string>
     <string name="err_no_segments">Aucun enregistrement à exporter</string>
     <string name="err_unknown">Erreur inconnue</string>
+    <string name="trim_title">Rogner</string>
+    <string name="trim_pick_hint">Quel segment ?</string>
+    <string name="trim_segment_label">Segment %1$d</string>
+    <string name="trim_trimmed">rogné</string>
+    <string name="trim_keep">Garder %1$s · couper %2$s au début, %3$s à la fin</string>
+    <string name="trim_hint">Fais glisser les poignées. Lève le doigt au-dessus de la bande pour un réglage fin.</string>
+    <string name="trim_apply">Appliquer</string>
+    <string name="trim_reset">Réinitialiser</string>
 </resources>

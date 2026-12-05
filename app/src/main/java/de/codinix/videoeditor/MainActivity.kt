@@ -72,7 +72,16 @@ class MainActivity : AppCompatActivity() {
     private var preferredQuality: Quality? = null
     private var supportedQualities: List<Quality> = emptyList()
 
-    private data class Segment(val file: File, val durationMs: Long, var micGain: Float = 1f)
+    /**
+     * Ein aufgenommenes Segment. [durationMs] ist die wirksame Länge (Zuschnitt eingerechnet);
+     * [inMs] der Startversatz in der Datei, [srcDurationMs] die Dateilänge. Zuschnitt ist nicht zerstörend.
+     */
+    private data class Segment(val file: File, var durationMs: Long, var micGain: Float = 1f,
+                               var inMs: Long = 0L, var srcDurationMs: Long = durationMs) {
+        val trimmed get() = inMs > 0 || durationMs < srcDurationMs - 50
+        val outMs get() = inMs + durationMs
+        fun clip() = Exporter.Clip(file, inMs, durationMs)
+    }
     private val segments = mutableListOf<Segment>()
     private var liveDurationMs = 0L
     private var deleteArmed = false
@@ -417,6 +426,9 @@ class MainActivity : AppCompatActivity() {
         binding.review.scrubBar.onScrubEnd = { ms -> seekReviewTo(ms, play = true) }
         binding.review.scrubBar.onReorder = { from, to -> reorderSegments(from, to) }
         binding.review.scrubBar.onDelete = { idx -> confirmDeleteSegment(idx) }
+        binding.review.trimButton.setOnClickListener { showTrimPicker() }
+        // Abkürzung für den häufigsten Fall: Ende des letzten Segments kürzen
+        binding.review.reviewSaveButton.setOnLongClickListener { if (segments.isNotEmpty()) showTrimSheet(segments.lastIndex, focusEnd = true); true }
         binding.draftsButton.setOnClickListener { showDrafts() }
         binding.review.playerView.setOnClickListener { togglePlayback() }
 
@@ -2175,7 +2187,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             .setCancelable(false)
             .show()
         player?.pause()
-        val segs = segments.map { it.file to it.durationMs }
+        val segs = segments.map { Triple(it.file, it.inMs, it.durationMs) }
         whisperExecutor.execute {
             var engine: de.codinix.videoeditor.whisper.WhisperEngine? = null
             try {
@@ -2184,7 +2196,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                         main.post { dialog.setMessage(getString(R.string.captions_model_download, model.approxMb, p)) }
                     }
                 }
-                val pcm = de.codinix.videoeditor.whisper.AudioPrep.prepare(segs, cacheDir) { p ->
+                val pcm = de.codinix.videoeditor.whisper.AudioPrep.prepareClips(segs, cacheDir) { p ->
                     main.post { dialog.setMessage(getString(R.string.captions_preparing, p)) }
                 }
                 val audioCheck = de.codinix.videoeditor.whisper.AudioPrep.lastDiagnostics
@@ -2268,7 +2280,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         val history: List<AudioTrackEntry>,
         val overlayEvents: Pair<Long, List<VideoOverlay.Event>>?,
         val tileEvents: Map<Long, Pair<Long, List<VideoOverlay.Event>>>,
-        val removedFile: File
+        val removedFile: File?
     )
     private var undoState: UndoState? = null
     private val undoExpire = Runnable {
@@ -2324,6 +2336,153 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         val remap = TimelineRemap(segments.map { it.durationMs }, newOrder)
         val reordered = newOrder.map { segments[it] }
         segments.clear(); segments.addAll(reordered)
+        applyRemap(remap)
+    }
+
+    /** Segment [idx] nicht zerstörend zuschneiden: neuer Startversatz [inMs] und Länge [durationMs] in der Datei. */
+    private fun applyTrim(idx: Int, inMs: Long, durationMs: Long) {
+        val seg = segments.getOrNull(idx) ?: return
+        val cutStart = inMs - seg.inMs
+        val cutEnd = seg.outMs - (inMs + durationMs)
+        if (cutStart == 0L && cutEnd == 0L) return
+        val remap = TimelineRemap.trim(segments.map { it.durationMs }, idx, cutStart, cutEnd)
+        seg.inMs = inMs; seg.durationMs = durationMs
+        applyRemap(remap)
+    }
+
+    // ---------------------------------------------------------------- Zuschnitt (Anfang/Ende kürzen)
+
+    /** Segment auswählen – alle gleich groß, egal wie lang sie sind (kein Zielen auf kleine Segmente). */
+    private fun showTrimPicker() {
+        if (segments.isEmpty()) return
+        if (segments.size == 1) { showTrimSheet(0); return }
+        player?.pause(); reviewOverlayPlayer?.pause()
+        val current = player?.currentMediaItemIndex ?: 0
+        val sec = Sections(this)
+        sec.section(getString(R.string.trim_pick_hint))
+        lateinit var dlg: android.app.Dialog
+        segments.forEachIndexed { i, seg ->
+            val label = getString(R.string.trim_segment_label, i + 1) + if (i == current) "  ●" else ""
+            val sub = fmtMs(seg.durationMs) + if (seg.trimmed) "  ✂ " + getString(R.string.trim_trimmed) else ""
+            sec.button(label, sub) { dlg.dismiss(); showTrimSheet(i) }
+        }
+        dlg = Sheet(this).setTitle(R.string.trim_title).setSections(sec).setTall(true)
+            .setOnCancelListener { player?.play() }.show()
+    }
+
+    private fun fmtMs(ms: Long): String { val s = ms / 1000; return "%d:%02d.%d".format(s / 60, s % 60, (ms % 1000) / 100) }
+
+    /**
+     * Zuschnitt-Sheet: Filmstreifen mit zwei Griffen; das Video oben zeigt live die Griffposition.
+     * Währenddessen spielt der Player die ganze Datei (ohne Zuschnitt), damit man auch über den
+     * aktuellen Schnitt hinaus sehen kann. Übernehmen rechnet Untertitel und Ton um.
+     */
+    private fun showTrimSheet(idx: Int, focusEnd: Boolean = false) {
+        val seg = segments.getOrNull(idx) ?: return
+        main.removeCallbacks(playbackTicker)
+        reviewOverlayPlayer?.pause()
+        val p = player ?: return
+        // Vorschau: ganze Datei, Griffposition folgt dem Finger
+        p.pause()
+        p.setMediaItem(MediaItem.fromUri(Uri.fromFile(seg.file)))
+        p.repeatMode = Player.REPEAT_MODE_OFF
+        p.prepare()
+        p.seekTo(if (focusEnd) seg.outMs else seg.inMs)
+        binding.review.captionView.captions = emptyList()
+
+        val dp = resources.displayMetrics.density; val pad = (16 * dp).toInt()
+        val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        val bar = TrimBarView(this).apply {
+            srcDurationMs = seg.srcDurationMs; inMs = seg.inMs; outMs = seg.outMs
+            layoutParams = android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, (96 * dp).toInt())
+        }
+        val info = android.widget.TextView(this).apply {
+            textSize = 13f; setTextColor(0xFFB7BBC8.toInt()); gravity = android.view.Gravity.CENTER
+            setPadding(0, (10 * dp).toInt(), 0, 0); fontFeatureSettings = "tnum"
+        }
+        fun updateInfo() {
+            info.text = getString(R.string.trim_keep, fmtMs(bar.outMs - bar.inMs), fmtMs(bar.inMs), fmtMs(seg.srcDurationMs - bar.outMs))
+        }
+        updateInfo()
+        box.addView(bar); box.addView(info)
+        box.addView(android.widget.TextView(this).apply {
+            text = getString(R.string.trim_hint); textSize = 12f; setTextColor(0xFF8A8B96.toInt()); gravity = android.view.Gravity.CENTER
+            setPadding(0, (6 * dp).toInt(), 0, 0)
+        })
+
+        var previewPlaying = false
+        bar.onDragStart = { p.pause(); previewPlaying = false }
+        bar.onChange = { i, o, which -> p.seekTo(if (which == 0) i else o); updateInfo() }
+        bar.onDragEnd = { i, o ->
+            // Kurz anspielen: Anfang ab Schnitt, Ende die letzten 2 Sekunden bis zum Schnitt
+            val from = if (p.currentPosition >= o - 10) (o - 2000).coerceAtLeast(i) else i
+            p.seekTo(from); p.play(); previewPlaying = true
+            main.postDelayed({ if (previewPlaying && p.currentPosition >= o) p.pause() }, 2200)
+        }
+        // Vorschau am Schnittende anhalten
+        val stopAtOut = object : Runnable { override fun run() { if (previewPlaying && p.currentPosition >= bar.outMs) { p.pause(); previewPlaying = false }; main.postDelayed(this, 100) } }
+        main.post(stopAtOut)
+
+        // Filmstreifen im Hintergrund laden
+        bgExecutor.execute {
+            val frames = ArrayList<android.graphics.Bitmap>()
+            try {
+                val r = android.media.MediaMetadataRetriever(); r.setDataSource(seg.file.absolutePath)
+                val n = 8
+                for (k in 0 until n) {
+                    val atUs = seg.srcDurationMs * 1000 * (2 * k + 1) / (2 * n)
+                    val bm = r.getFrameAtTime(atUs, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: continue
+                    val h = 160; val w = (bm.width * h / bm.height.coerceAtLeast(1)).coerceAtLeast(1)
+                    frames.add(android.graphics.Bitmap.createScaledBitmap(bm, w, h, true)); bm.recycle()
+                }
+                r.release()
+            } catch (e: Exception) { Log.w(TAG, "Filmstreifen", e) }
+            main.post { bar.thumbnails = frames }
+        }
+
+        fun restoreReview() {
+            main.removeCallbacks(stopAtOut)
+            buildPlayer(); refreshCaptionUi(); main.post(playbackTicker)
+        }
+        Sheet(this).setTitle(getString(R.string.trim_segment_label, idx + 1)).setView(box)
+            .setPositiveButton(R.string.trim_apply) { _, _ ->
+                main.removeCallbacks(stopAtOut)
+                if (bar.inMs != seg.inMs || bar.outMs != seg.outMs) {
+                    rememberUndo(null)
+                    applyTrim(idx, bar.inMs, bar.outMs - bar.inMs)
+                    binding.review.undoButton.visibility = android.view.View.VISIBLE
+                    binding.review.undoButton.setOnClickListener { undoDelete() }
+                    main.postDelayed(undoExpire, 15_000)
+                } else restoreReview()
+            }
+            .setNeutralButton(R.string.trim_reset) { _, _ ->
+                main.removeCallbacks(stopAtOut)
+                if (seg.trimmed) {
+                    rememberUndo(null)
+                    applyTrim(idx, 0L, seg.srcDurationMs)
+                    binding.review.undoButton.visibility = android.view.View.VISIBLE
+                    binding.review.undoButton.setOnClickListener { undoDelete() }
+                    main.postDelayed(undoExpire, 15_000)
+                } else restoreReview()
+            }
+            .setNegativeButton(R.string.cancel) { _, _ -> restoreReview() }
+            .setOnCancelListener { restoreReview() }
+            .show()
+    }
+
+    /** Aktuellen Stand für Rückgängig sichern (Segmente als Kopien, damit ein Zuschnitt sie nicht verändert). */
+    private fun rememberUndo(removedFile: File?) {
+        main.removeCallbacks(undoExpire); undoExpire.run()
+        undoState = UndoState(
+            segments.map { it.copy() }, captions.toList(), audioHistory.toList(),
+            overlayStore.videoOverlay()?.let { it.startOffsetMs to it.events.toList() },
+            tileVideos().associate { it.id to (it.startOffsetMs to it.events.toList()) },
+            removedFile
+        )
+    }
+
+    /** Zeitgebundene Daten (Untertitel, Overlay- und Kachel-Ton) umrechnen und die Review neu aufbauen. */
+    private fun applyRemap(remap: TimelineRemap) {
         val total = remap.totalMs
 
         val hadCaptions = captions.isNotEmpty()
@@ -2597,7 +2756,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         player?.release()
         val p = newLeanPlayer()
         watchErrors(p, "Review")
-        p.setMediaItems(segments.map { MediaItem.fromUri(Uri.fromFile(it.file)) })
+        p.setMediaItems(segments.map { it.clip().mediaItem() })
         p.repeatMode = Player.REPEAT_MODE_ALL
         p.prepare()
         p.playWhenReady = true
@@ -2606,7 +2765,14 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         fun applyMicVolume() { p.volume = Loudness.gain(segments.getOrNull(p.currentMediaItemIndex)?.micGain ?: 1f).coerceIn(0f, 1f) }
         applyMicVolume()
         p.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { applyMicVolume() }
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                applyMicVolume()
+                // Schleife: Video springt auf Segment 1 zurück → Overlay-Ton sofort mit, sonst
+                // läuft er am Spurende leer und der Abgleich "tickt" beim Nachziehen.
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT || (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && p.currentMediaItemIndex == 0)) {
+                    reviewOverlayPlayer?.let { o -> o.seekTo(0); if (!o.playWhenReady) o.play(); lastOverlaySeekAt = System.currentTimeMillis() }
+                }
+            }
         })
         player = p
         buildReviewOverlayPlayer()
@@ -2637,6 +2803,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                     if (gen != reviewWavGeneration || !inReview) { wav.delete(); return@post }
                     val p = newLeanPlayer()
                     p.setMediaItem(MediaItem.fromUri(Uri.fromFile(wav)))
+                    p.repeatMode = Player.REPEAT_MODE_OFF
                     p.prepare()
                     p.playWhenReady = false
                     reviewOverlayPlayer = p
@@ -2679,13 +2846,19 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         // Nur nachziehen, wenn die Abweichung groß ist und der letzte Sprung lange genug her ist –
         // sonst entsteht eine Rückkopplung aus Springen und Anlaufen.
         val wasPlaying = p.playWhenReady
-        if (drift > 700 && now - lastOverlaySeekAt > 1500 && (p.playbackState == Player.STATE_READY || !wasPlaying)) {
+        if (p.playbackState == Player.STATE_ENDED) {
+            // Spur zu Ende, Video läuft weiter (Schleife): einmal sauber neu aufsetzen
+            if (now - lastOverlaySeekAt > 300) { p.seekTo(target); lastOverlaySeekAt = now }
+            if (!wasPlaying) p.play()
+            return
+        }
+        if (drift > 700 && now - lastOverlaySeekAt > 1500 && p.playbackState == Player.STATE_READY) {
             p.seekTo(target)
             lastOverlaySeekAt = now
         }
         if (!wasPlaying) {
             // Beim (Wieder-)Start exakt positionieren
-            if (drift > 150) { p.seekTo(target); lastOverlaySeekAt = now }
+            if (drift > 150 && p.playbackState == Player.STATE_READY) { p.seekTo(target); lastOverlaySeekAt = now }
             p.play()
         }
     }
@@ -2745,7 +2918,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         val recordedHeight = if (info.rotation == 90 || info.rotation == 270) info.width else info.height
         val totalSec = segments.sumOf { it.durationMs } / 1000.0
         var selectedIdxInit = 0
-        val needsReencode = allAudioMixes().isNotEmpty() || captions.isNotEmpty() || reviewTexts.isNotEmpty() || segments.any { kotlin.math.abs(it.micGain - 1f) >= 0.01f } || !isPro
+        val needsReencode = allAudioMixes().isNotEmpty() || captions.isNotEmpty() || reviewTexts.isNotEmpty() || segments.any { kotlin.math.abs(it.micGain - 1f) >= 0.01f } || segments.any { it.trimmed } || !isPro
         fun sizeText(bytes: Double) = if (bytes >= 1e9) "≈ %.1f GB".format(Locale.getDefault(), bytes / 1e9) else "≈ %.0f MB".format(Locale.getDefault(), bytes / 1e6)
         fun estimate(height: Int) = (Exporter.videoBitrateFor(height) + Exporter.AUDIO_BITRATE) / 8.0 * totalSec
         val originalSize = if (needsReencode) estimate(recordedHeight) else segments.sumOf { it.file.length() }.toDouble()
@@ -2827,7 +3000,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         val audioMix = allAudioMixes()
         val progressRes = if (audioMix.isEmpty() && segments.all { kotlin.math.abs(it.micGain - 1f) < 0.01f })
             R.string.export_running else R.string.export_running_mix
-        ex.export(segments.map { it.file }, targetHeight, object : Exporter.Listener {
+        ex.exportClips(segments.map { it.clip() }, targetHeight, object : Exporter.Listener {
             override fun onProgress(percent: Int) {
                 dialog.setMessage(getString(progressRes, percent))
             }
@@ -2917,7 +3090,8 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         try {
             if (segments.isEmpty()) { sessionFile.delete(); return }
             val segs = org.json.JSONArray()
-            segments.forEach { segs.put(org.json.JSONObject().put("path", it.file.absolutePath).put("durationMs", it.durationMs).put("micGain", it.micGain.toDouble())) }
+            segments.forEach { segs.put(org.json.JSONObject().put("path", it.file.absolutePath).put("durationMs", it.durationMs).put("micGain", it.micGain.toDouble())
+                .put("inMs", it.inMs).put("srcDurationMs", it.srcDurationMs)) }
             val ovs = org.json.JSONArray()
             overlayStore.items.forEach { o ->
                 val j = org.json.JSONObject()
@@ -3046,7 +3220,8 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 if (mosaicActive) mosaic else null,
                 reviewTexts.toList(),
                 segments.map { it.micGain },
-                auto
+                auto,
+                segments.map { DraftStore.Trim(it.inMs, it.srcDurationMs) }
             )
             captions.clear(); reviewTexts.clear()
             resetMosaic()
@@ -3183,7 +3358,10 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         try {
             val loaded = drafts.load(info, segmentDir)
             segments.clear()
-            loaded.segments.forEachIndexed { i, (f, d) -> segments.add(Segment(f, d, loaded.micGains.getOrNull(i) ?: 1f)) }
+            loaded.segments.forEachIndexed { i, (f, d) ->
+                val t = loaded.trims.getOrNull(i)
+                segments.add(Segment(f, d, loaded.micGains.getOrNull(i) ?: 1f, t?.inMs ?: 0L, t?.srcDurationMs ?: d))
+            }
             clearOverlays()
             loaded.overlays.forEach { overlayStore.add(it) }
             captions.clear(); captions.addAll(loaded.captions)

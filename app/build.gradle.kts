@@ -12,8 +12,8 @@ android {
         applicationId = "de.codinix.babacut"
         minSdk = 26
         targetSdk = 36
-        versionCode = 84
-        versionName = "1.1.5"
+        versionCode = 85
+        versionName = "1.1.6"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 

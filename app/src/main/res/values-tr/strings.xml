@@ -295,4 +295,12 @@
     <string name="err_overlay_no_audio">Katmanda ses yok</string>
     <string name="err_no_segments">Dışa aktarılacak kayıt yok</string>
     <string name="err_unknown">Bilinmeyen hata</string>
+    <string name="trim_title">Kırp</string>
+    <string name="trim_pick_hint">Hangi bölüm?</string>
+    <string name="trim_segment_label">Bölüm %1$d</string>
+    <string name="trim_trimmed">kırpıldı</string>
+    <string name="trim_keep">Kalan %1$s · baştan %2$s, sondan %3$s kesildi</string>
+    <string name="trim_hint">Tutamaçları sürükle. İnce ayar için parmağını şeridin üstüne kaldır.</string>
+    <string name="trim_apply">Uygula</string>
+    <string name="trim_reset">Sıfırla</string>
 </resources>
