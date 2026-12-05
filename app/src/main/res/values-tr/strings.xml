@@ -303,4 +303,22 @@
     <string name="trim_hint">Tutamaçları sürükle. İnce ayar için parmağını şeridin üstüne kaldır.</string>
     <string name="trim_apply">Uygula</string>
     <string name="trim_reset">Sıfırla</string>
+    <string name="tool_flip">Çevir</string>
+    <string name="tool_res">Çözünürlük</string>
+    <string name="tool_filter">Filtre</string>
+    <string name="tool_image">Resim</string>
+    <string name="tool_video">Video</string>
+    <string name="tool_text">Metin</string>
+    <string name="tool_tile">Karo</string>
+    <string name="tool_mosaic">Mozaik</string>
+    <string name="tool_mic">Mikrofon</string>
+    <string name="tool_monitor">Dinle</string>
+    <string name="tool_captions">Altyazı</string>
+    <string name="tool_sound">Ses</string>
+    <string name="tool_cut">Kırp</string>
+    <string name="tool_save">Kaydet</string>
+    <string name="pro_tagline">Her şey açık. Hiçbir şey yüklenmez.</string>
+    <string name="pro_badge_trial">%1$d gün ücretsiz</string>
+    <string name="pro_cta_trial">Ücretsiz dene</string>
+    <string name="pro_cta_buy">Devam</string>
 </resources>

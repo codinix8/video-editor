@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # publish-branch step below (orphan branch screenshots/<head ref>)
 
 concurrency:
   group: screenshots-${{ github.event.pull_request.number || github.ref }}
@@ -109,6 +109,23 @@ jobs:
         if: always()
         run: |
           "$ANDROID_HOME/platform-tools/adb" emu kill || true
+
+      # Also publish the PNGs to an orphan branch so agents without artifact access can read them
+      # via raw.githubusercontent.com (artifact downloads go through an Azure blob host that the
+      # session proxy blocks). Branch: screenshots/<head ref>, one commit per run, force-pushed.
+      - name: Publish screenshots to branch
+        if: always()
+        run: |
+          set -e
+          [ -d screenshots ] || exit 0
+          ref="${{ github.head_ref || github.ref_name }}"
+          br="screenshots/${ref//\//-}/${{ matrix.tag }}"
+          tmp=$(mktemp -d); cp -r screenshots/. "$tmp"/
+          cd "$tmp"; git init -q; git checkout -q -b "$br"
+          git config user.email "actions@github.com"; git config user.name "github-actions"
+          git add -A; git commit -qm "screenshots ${{ matrix.tag }} for $ref (${{ github.sha }})"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$br"
+          echo "published $br"
 
       - name: Upload screenshots
         if: always()

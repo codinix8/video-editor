@@ -303,4 +303,22 @@
     <string name="trim_hint">Arrastra los tiradores. Sube el dedo por encima de la tira para un ajuste fino.</string>
     <string name="trim_apply">Aplicar</string>
     <string name="trim_reset">Restablecer</string>
+    <string name="tool_flip">Girar</string>
+    <string name="tool_res">Calidad</string>
+    <string name="tool_filter">Filtro</string>
+    <string name="tool_image">Imagen</string>
+    <string name="tool_video">Vídeo</string>
+    <string name="tool_text">Texto</string>
+    <string name="tool_tile">Mosaico</string>
+    <string name="tool_mosaic">Cuadrícula</string>
+    <string name="tool_mic">Micro</string>
+    <string name="tool_monitor">Escuchar</string>
+    <string name="tool_captions">Subtítulos</string>
+    <string name="tool_sound">Sonido</string>
+    <string name="tool_cut">Recortar</string>
+    <string name="tool_save">Guardar</string>
+    <string name="pro_tagline">Todo desbloqueado. Nada se sube.</string>
+    <string name="pro_badge_trial">%1$d días gratis</string>
+    <string name="pro_cta_trial">Probar gratis</string>
+    <string name="pro_cta_buy">Continuar</string>
 </resources>
