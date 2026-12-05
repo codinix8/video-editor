@@ -4,25 +4,24 @@ Full handbook (German): [`/HANDOVER.md`](../HANDOVER.md); §9 there holds the sa
 
 ## Current state
 
-_As of 2026-12-03 (task ec030797; first written 2026-11-22, d04f27db; refreshed 2026-11-28, d492fcb5 and 2026-12-01, 9951ca5d). `git ls-remote --tags origin` and `app/build.gradle.kts` were re-checked on 2026-12-03: still v1.1.4 as newest tag, versionCode 84; no `app/` change since 2026-11-13, only hub doc-maintenance commits on main since 2026-11-25._
+_As of 2026-12-05 (task fd7c0085; first written 2026-11-22, d04f27db; refreshed 2026-11-28 to 2026-12-03). Checked on 2026-12-05 against `main` (986d37b): `app/build.gradle.kts` holds versionCode 85 / versionName 1.1.6; `git ls-remote --tags origin` lists `v1.1.4` as the newest `v*` tag and no `v1.1.5` or `v1.1.6`._
 
-- BabaCut: Android editor for 9:16 videos ("edit while recording"). `app/build.gradle.kts` holds versionCode 84 / versionName 1.1.5.
-- The newest tag on the remote is still `v1.1.4` (82). `v1.1.5` is not tagged, so `app/` stays frozen. The owner decided on
-  2026-11-14 (decision d44fe515, option B) that the agent tags `v1.1.5` on the checked `main` state; this has not happened yet.
-  Cause is unknown (open question; the tag starts `release.yml` and creates a public GitHub release).
-- 1.1.6 is planned and merged as plans only ([plans/](plans/)): PR-1, (PR-2), PR-3, PR-4, PR-5, PR-6; 1.1.7 = cancellable export.
-- Open question: two PR-6 plans (full-screen scrim vs XML scrim); the planner must choose one (see DECISIONS.md).
+- BabaCut: Android editor for 9:16 videos ("edit while recording"). `main` = versionCode 85 / 1.1.6.
+- PR #74 (trim of segment start and end, non-destructive; review loop audio fix) is merged (merge 986d37b). Not tagged yet.
+- `v1.1.5` (code 84) was never tagged. The owner's decision d44fe515 (2026-11-14) was to tag it on the checked `main` state; cause of the missing tag is an open question. Code 85 is the first store build after 82.
+- 1.1.7 (cancellable export) is planned in [plans/](plans/). Two competing PR-6 plans (full-screen scrim vs XML scrim) still need a choice (see DECISIONS.md).
+- The Apple-design concept (mockups, questions 1–4) exists only on branch `concept/apple-design-2026-12`, not on `main`.
 - CI: `ci.yml` runs build, JVM unit tests and lint on every push and PR. UI, recording, export and the caption path are tested by hand only.
-- Play: first production request rejected 2026-10-25; the second request waits for 1.1.5 in the closed test (draft: PLAY_PRODUCTION_APPLICATION.md).
+- Play: the owner reported in chat on 2026-12-05 that production access was granted. Not verified in the Play Console. Trader status (EU DSA) still needs company data.
 
 ## Next steps
 
-1. Tag `v1.1.5` on the checked `main` state (owner decision d44fe515), then internal and closed test.
-2. Read off Z1-Z7 and submit the production request (owner).
-3. Choose a PR-6 plan, then implement 1.1.6 (versionCode 85 = first 1.1.6 store build).
-4. Owner-side: imprint data for the website, `MainActivity.kt` split proposal ([MAINACTIVITY_SPLIT.md](MAINACTIVITY_SPLIT.md)), `build-test-lint` as required check.
+1. Owner tests 1.1.6 (85) on the internal track, then tag `v1.1.6` on the checked `main` state (owner decision), then a staged rollout.
+2. Owner: company data for the trader status and the imprint; answers to the four Apple-design concept questions.
+3. Choose a PR-6 plan, then implement the 1.1.6 remainder and the Apple-design work the owner approves.
+4. Owner-side: `MainActivity.kt` split proposal ([MAINACTIVITY_SPLIT.md](MAINACTIVITY_SPLIT.md)), `build-test-lint` as required check.
 
-Open questions (not invented): why the `v1.1.5` tag is missing since 2026-11-14; no separate CONCEPT.md exists, the concept lives in HANDOVER §1 and §4.
+Open questions (not invented): why `v1.1.5` was never tagged; whether the Play production rollout has started (owner has not confirmed); no separate CONCEPT.md exists, the concept lives in HANDOVER §1 and §4.
 
 ## Log
 

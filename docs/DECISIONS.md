@@ -2,6 +2,11 @@
 
 Newest first. Entries before 2026-11-08 are reconstructed from HANDOVER.md, README and commit history.
 
+## 2026-12-05 – Trim is non-destructive clipping; trim UI is a segment picker plus filmstrip sheet (owner chat, folded from 2026-12-05-trimloop)
+- **Features may be built directly from the owner's chat on an `agent/…` branch with a PR** (option A), not only via hub tasks. The owner asked for the direct path for trim and the loop fix in this release. #area/release #type/decision
+- **Trim is non-destructive:** per segment `inMs` and `srcDurationMs`; `durationMs` is the effective length. Options were re-encoding on trim (slow, lossy) or clipping metadata (instant, reversible). Chosen: clipping. Export uses Media3 `ClippingConfiguration` (`Exporter.kt:49-51`); per the author, fast concat is skipped when anything is trimmed. #area/export #type/decision
+- **Trim UI:** segment picker with equal-sized rows, plus a filmstrip sheet with two 44 dp handles and fine control by lifting the finger. Long-press on Save trims the end of the last segment (`MainActivity.kt:431`, `showTrimSheet` at `MainActivity.kt:2380`). Reason: the owner cannot hit short segments in the scrub bar with a finger. #area/ui #type/decision
+
 ## 2026-11-18 – KNOWLEDGE.md is only the hub-generated extract; curated knowledge in KNOWLEDGE_PROJECT.md (task 70e3e60d)
 - **`docs/KNOWLEDGE.md` is now only the hub-generated extract; curated project knowledge lives in `docs/KNOWLEDGE_PROJECT.md`.** Reason: the doc check gives KNOWLEDGE.md a 120-line budget and says it becomes the generated hub extract; the 153 hand-written lines were moved verbatim (nothing deleted), so no project fact depends on the hub having adopted it. Fragment "Knowledge" sections are folded into KNOWLEDGE_PROJECT.md from now on. #area/docs #type/decision
 

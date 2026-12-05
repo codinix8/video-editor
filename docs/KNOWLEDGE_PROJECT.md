@@ -29,7 +29,7 @@ New durable project facts go here (newest section at the end, with tags) and are
   `OverlayModel.kt`), compile the sources with the tests and run `org.junit.runner.JUnitCore`.
 - `ci.yml` is the only PR check (legacy `pr.yml` deleted 2026-11-11, task cea0d561). `lintVitalRelease` in `release.yml` blocks store builds.
 - 16 KB page-size linker flags are set (Play requirement).
-- Bump `versionCode` (+1) for every build that goes to testers; current 84 / 1.1.5 (task 6f0c1893, error-text localisation; 82 = tag `v1.1.4`, 83 = PR #12); next is 85.
+- Bump `versionCode` (+1) for every build that goes to testers; `app/build.gradle.kts` is 85 / 1.1.6 on `main` since PR #74 (merge 986d37b, 2026-12-05); 82 = tag `v1.1.4`; 84 (1.1.5) was never tagged. Next free code: 86.
 
 ## Release
 - Tag `vX.Y.Z` → `release.yml` builds AAB + APK signed with the upload key (secrets `UPLOAD_KEYSTORE_B64`,
@@ -158,3 +158,9 @@ Tags: `scope/project` `type/gotcha` `type/howto`
 - The brief's fold list names a HANDOVER "log"; `HANDOVER.md` is a German handbook without a log, so the state goes into its §9 "Stand" lines and log entries into `docs/DONE.md`. A brief may name a fragment date that differs from the task date; the repo convention (`docs/changes/README.md`) wins. #area/docs
 
 - `hub_knowledge_sync` returns JSON with `patch` (unified diff) plus `base_sha256`/`result_sha256`; the runner has no python3/jq, so extract the patch with `node` and `git apply` it; the result hash matched (task 70e3e60d). #area/docs
+
+## Trim and review loop (folded from 2026-12-05-trimloop, 2026-12-05)
+- Review loop ticking (fixed in PR #74): the overlay WAV player (`buildReviewOverlayPlayer`, `MainActivity.kt:2788`) runs with `REPEAT_MODE_OFF` (`:2806`). It seeks to 0 on the video's `MEDIA_ITEM_TRANSITION_REASON_REPEAT` (`:2772`) and is re-armed on `STATE_ENDED` (`:2849`). Before the fix it used `REPEAT_MODE_ALL` from the `newLeanPlayer` defaults (`:1382`, `:2760`) and was re-synced only in `STATE_READY`, so at the loop point the WAV sat at its end and the 1.5 s re-seek loop produced clicks. #area/ui #area/export
+- `TimelineRemap.trim(oldDurations, index, cutStartMs, cutEndMs)` (`TimelineRemap.kt:36`) generalises the reorder/delete remap to a shrunk span. `applyRemap()` (`MainActivity.kt:2485`) is the shared tail of `applySegmentOrder()` (`:2335`) and `applyTrim()` (`:2343`). #area/ui
+- Trim data model: per segment `inMs` and `srcDurationMs`; `durationMs` is the effective length. Export applies `MediaItem.ClippingConfiguration` (`Exporter.kt:49-51`). #area/export
+- The hub's design rulebook lives in `codinix8/ai-nation` under `spec/skills/emilkowalski/` (apple-design, mobile-native, ui-cheatsheet, …). The session can read it after `add_repo` and a shallow clone. Source: owner chat, 2026-12-05. #area/docs

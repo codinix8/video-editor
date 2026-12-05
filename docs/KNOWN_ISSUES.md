@@ -1,6 +1,8 @@
 # Known issues and risks – BabaCut
 
 ## Open issues
+- **Trim preview is not clipped and untested on a device** (2026-12-05, folded from 2026-12-05-trimloop): `TrimBarView` seeks the review player to the whole file while the trim sheet is open, so captions are hidden and restored by `buildPlayer()` on close. Location: `showTrimSheet` `MainActivity.kt:2380`, `TrimBarView.kt`. #area/ui #type/issue
+- **Trim and Undo:** `rememberUndo()` stores segment copies, so a delete-undo within 15 s also restores the pre-trim state. Expected, the same as for reorder. Location: `MainActivity.kt` `rememberUndo`. #area/ui #type/issue
 - **Generated hub extract exceeds the line budget** (2026-11-18, task 70e3e60d; still open 2026-11-20): `docs/KNOWLEDGE.md` is 213 lines vs. budget 120; the generated section "Aus dem Wissens-Hub" alone is ~207 lines and repeats items (e.g. "Alles eigenständig erledigen" three times). Only the hub generator can cap or dedupe it (`hub_knowledge_sync` on 2026-11-20 returned a patch that swaps items but does not shrink it). Open question for the hub/architect: does the doc check count the generated section against the budget? Location: `docs/KNOWLEDGE.md:8-212`. #area/docs
 - Caption drift on very long videos (audio-check message only in the debug build) – not resolved.
 - Website imprint is a placeholder (imprint data missing) – legal risk once the app is in production.
