@@ -1,5 +1,11 @@
 # Known issues and risks – BabaCut
 
+- Not in this repo: `scripts/check-doc-fold.mjs` (named by the hub as the acceptance check) and `docs/DOC-STANDARD.md`
+  (the tag standard). Tag style was copied from the existing entries. #area/docs #type/issue
+- The Apple-design concept file (`docs/concepts/2026-12-05-apple-design-konzept.md`) is referenced in the record but
+  exists only on branch `concept/apple-design-2026-12`; it must be merged or linked before it is cited as on `main`. #area/docs #type/issue
+- Play production access is an owner statement from the chat (2026-12-05), not verified in the Play Console. #area/release #type/issue
+
 ## Open issues
 - **Trim preview is not clipped and untested on a device** (2026-12-05, folded from 2026-12-05-trimloop): `TrimBarView` seeks the review player to the whole file while the trim sheet is open, so captions are hidden and restored by `buildPlayer()` on close. Location: `showTrimSheet` `MainActivity.kt:2380`, `TrimBarView.kt`. #area/ui #type/issue
 - **Trim and Undo:** `rememberUndo()` stores segment copies, so a delete-undo within 15 s also restores the pre-trim state. Expected, the same as for reorder. Location: `MainActivity.kt` `rememberUndo`. #area/ui #type/issue
