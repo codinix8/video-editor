@@ -115,3 +115,7 @@ section of `docs/KNOWN_ISSUES.md`, which every PR used to edit at the same line.
 - 2026-11-15 [done] Change fragments of a6b39af0, b06437d2, bb4b0f4a, bff4da85, d84d45a8 folded into the shared record files (task c48b1bba). #area/docs
 - 2026-11-18 [done] HANDOVER shortened to the 150-line budget and §9 rewritten as current state/next steps; fragment c48b1bba folded; KNOWLEDGE.md split into generated extract + KNOWLEDGE_PROJECT.md; AI_NATION.md map updated; `v1.1.5` still untagged on 2026-11-18 (task 70e3e60d)
 - 2026-12-05 [done] PR #74 merged (merge 986d37b): non-destructive segment trim at start and end, and fix for the overlay audio ticking on the review loop; 1.1.6 / versionCode 85 (owner-chat fragment 2026-12-05-trimloop, folded by task fd7c0085). #area/ui #area/export #type/feature
+- 2026-12-05 [done] Store build `release-1.1.6-11` (`BabaCut-1.1.6.aab`) produced via `workflow_dispatch` of
+      `release.yml` on `main` (986d37b, 1.1.6 / versionCode 85). The `v1.1.6` tag could not be pushed from the agent
+      session (git proxy drops tag refs) and stays to be set on `986d37b` by the owner or the hub
+      (fragment 2026-12-05-merge116, folded by task abe4b860). #area/release #type/feature

@@ -164,3 +164,9 @@ Tags: `scope/project` `type/gotcha` `type/howto`
 - `TimelineRemap.trim(oldDurations, index, cutStartMs, cutEndMs)` (`TimelineRemap.kt:36`) generalises the reorder/delete remap to a shrunk span. `applyRemap()` (`MainActivity.kt:2485`) is the shared tail of `applySegmentOrder()` (`:2335`) and `applyTrim()` (`:2343`). #area/ui
 - Trim data model: per segment `inMs` and `srcDurationMs`; `durationMs` is the effective length. Export applies `MediaItem.ClippingConfiguration` (`Exporter.kt:49-51`). #area/export
 - The hub's design rulebook lives in `codinix8/ai-nation` under `spec/skills/emilkowalski/` (apple-design, mobile-native, ui-cheatsheet, …). The session can read it after `add_repo` and a shallow clone. Source: owner chat, 2026-12-05. #area/docs
+
+## Store build without a tag (folded from 2026-12-05-merge116, 2026-12-06)
+- The chat session's git proxy accepts branch pushes and `workflow_dispatch` but refuses tag refs and the `git/refs`
+  write API, so `v1.1.6` could not be tagged from the session. Store builds were started with
+  `gh api -X POST repos/codinix8/video-editor/actions/workflows/release.yml/dispatches -f ref=main`; the tag is set
+  later on `986d37b` by the owner or the hub. #area/release #type/gotcha
