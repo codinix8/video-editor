@@ -2,6 +2,10 @@
 
 Newest first. Entries before 2026-11-08 are reconstructed from HANDOVER.md, README and commit history.
 
+- 2026-12-05 (schreiber, task fd7c0085): the fold writes curated knowledge into `KNOWLEDGE_PROJECT.md`, as
+  `docs/changes/README.md` says; `KNOWLEDGE.md` stays the hub-generated extract. The brief's name "KNOWLEDGE" was read
+  as this curated file.
+
 ## 2026-12-05 – Trim is non-destructive clipping; trim UI is a segment picker plus filmstrip sheet (owner chat, folded from 2026-12-05-trimloop)
 - **Features may be built directly from the owner's chat on an `agent/…` branch with a PR** (option A), not only via hub tasks. The owner asked for the direct path for trim and the loop fix in this release. #area/release #type/decision
 - **Trim is non-destructive:** per segment `inMs` and `srcDurationMs`; `durationMs` is the effective length. Options were re-encoding on trim (slow, lossy) or clipping metadata (instant, reversible). Chosen: clipping. Export uses Media3 `ClippingConfiguration` (`Exporter.kt:49-51`); per the author, fast concat is skipped when anything is trimmed. #area/export #type/decision
