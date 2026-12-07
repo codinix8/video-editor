@@ -1,5 +1,9 @@
 # Known issues and risks – BabaCut
 
+- A `release-1.2.0-12` store build ("BabaCut 1.2.0 (Store-Build 12)", target `main`, 2026-12-05 21:02) is the newest
+  GitHub release although `main`'s `app/build.gradle.kts` is versionCode 85 / 1.1.6 and no commit in any reachable ref
+  or `v1.2.0` tag carries that version. Provenance unclear. #area/release #type/issue
+
 - Not in this repo: `scripts/check-doc-fold.mjs` (named by the hub as the acceptance check) and `docs/DOC-STANDARD.md`
   (the tag standard). Tag style was copied from the existing entries. #area/docs #type/issue
 - The Apple-design concept file (`docs/concepts/2026-12-05-apple-design-konzept.md`) is referenced in the record but
