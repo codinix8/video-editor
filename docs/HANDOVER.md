@@ -4,7 +4,7 @@ Full handbook (German): [`/HANDOVER.md`](../HANDOVER.md); §9 there holds the sa
 
 ## Current state
 
-_As of 2026-12-06 (task abe4b860; first written 2026-11-22, d04f27db; refreshed 2026-11-28 to 2026-12-05). Checked on 2026-12-06 against `main` (785ec3f): `app/build.gradle.kts` holds versionCode 85 / versionName 1.1.6; `git ls-remote --tags origin` lists `v1.1.4` as the newest `v*` tag and no `v1.1.5` or `v1.1.6`._
+_As of 2026-12-09 (task be3c036d; first written 2026-11-22, d04f27db; refreshed 2026-11-28 to 2026-12-06). Checked on 2026-12-09 against `main` (561b446): `app/build.gradle.kts` holds versionCode 85 / versionName 1.1.6; `git ls-remote --tags origin` lists `v1.1.4` as the newest `v*` tag and no `v1.1.5` or `v1.1.6`._
 
 - BabaCut: Android editor for 9:16 videos ("edit while recording"). `main` = versionCode 85 / 1.1.6.
 - PR #74 (trim of segment start and end, non-destructive; review loop audio fix) is merged (merge 986d37b). Not tagged yet: the `v1.1.6` tag could not be pushed from the agent session (git proxy drops tag refs). Store build `release-1.1.6-11` (`BabaCut-1.1.6.aab`) produced via `workflow_dispatch` of `release.yml` on `main`.
