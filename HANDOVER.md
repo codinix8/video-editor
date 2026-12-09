@@ -139,7 +139,7 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
 Agent rules: [CLAUDE.md](CLAUDE.md). Record map and rules: [docs/AI_NATION.md](docs/AI_NATION.md); roadmap, decisions, knowledge, known issues and done log are in `docs/`.
 Die Webseite bleibt reines HTML; alle `docs/*.md` sind per Glob ausgeschlossen.
 
-**Aktueller Stand (2026-12-06, Aufgabe abe4b860):**
+**Aktueller Stand (2026-12-09, Aufgabe be3c036d):**
 - `main` hat versionCode 85 / 1.1.6 (PR #74: Segment-Trim, Schleifen-Audio; Merge 986d37b). Neuester Tag bleibt `v1.1.4`; `v1.1.5` wurde nie getaggt (Ursache offen; Entscheidung d44fe515).
 - Store-Build **release-1.1.6-11** (`BabaCut-1.1.6.aab`) per `workflow_dispatch` auf `main` erzeugt. Der Tag `v1.1.6` ließ sich aus der Sitzung nicht pushen (Git-Proxy weist Tag-Refs ab) und ist bitte vom Owner/Hub auf `986d37b` zu setzen.
 - Play: Produktionszugang laut Owner-Angabe im Chat am 05.12. erteilt, nicht in der Console geprüft. Händlerstatus mit Firmendaten offen.
