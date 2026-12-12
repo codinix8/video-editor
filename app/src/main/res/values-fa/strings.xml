@@ -303,4 +303,22 @@
     <string name="trim_hint">دستگیره‌ها را بکش. برای تنظیم دقیق انگشت را بالای نوار ببر.</string>
     <string name="trim_apply">اعمال</string>
     <string name="trim_reset">بازنشانی</string>
+    <string name="tool_flip">چرخش</string>
+    <string name="tool_res">کیفیت</string>
+    <string name="tool_filter">فیلتر</string>
+    <string name="tool_image">عکس</string>
+    <string name="tool_video">ویدیو</string>
+    <string name="tool_text">متن</string>
+    <string name="tool_tile">کاشی</string>
+    <string name="tool_mosaic">موزاییک</string>
+    <string name="tool_mic">میکروفون</string>
+    <string name="tool_monitor">شنیدن</string>
+    <string name="tool_captions">زیرنویس</string>
+    <string name="tool_sound">صدا</string>
+    <string name="tool_cut">برش</string>
+    <string name="tool_save">ذخیره</string>
+    <string name="pro_tagline">همه‌چیز باز. هیچ‌چیز آپلود نمی‌شود.</string>
+    <string name="pro_badge_trial">%1$d روز رایگان</string>
+    <string name="pro_cta_trial">آزمایش رایگان</string>
+    <string name="pro_cta_buy">ادامه</string>
 </resources>

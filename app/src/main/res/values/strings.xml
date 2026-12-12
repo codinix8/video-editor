@@ -303,4 +303,22 @@
     <string name="trim_hint">Drag the handles. Lift your finger above the strip for fine control.</string>
     <string name="trim_apply">Apply</string>
     <string name="trim_reset">Reset</string>
+    <string name="tool_flip">Flip</string>
+    <string name="tool_res">Res</string>
+    <string name="tool_filter">Filter</string>
+    <string name="tool_image">Image</string>
+    <string name="tool_video">Video</string>
+    <string name="tool_text">Text</string>
+    <string name="tool_tile">Tile</string>
+    <string name="tool_mosaic">Mosaic</string>
+    <string name="tool_mic">Mic</string>
+    <string name="tool_monitor">Monitor</string>
+    <string name="tool_captions">Captions</string>
+    <string name="tool_sound">Sound</string>
+    <string name="tool_cut">Cut</string>
+    <string name="tool_save">Save</string>
+    <string name="pro_tagline">Everything unlocked. Nothing uploaded.</string>
+    <string name="pro_badge_trial">%1$d days free</string>
+    <string name="pro_cta_trial">Start free trial</string>
+    <string name="pro_cta_buy">Continue</string>
 </resources>

@@ -303,4 +303,22 @@
     <string name="trim_hint">Fais glisser les poignées. Lève le doigt au-dessus de la bande pour un réglage fin.</string>
     <string name="trim_apply">Appliquer</string>
     <string name="trim_reset">Réinitialiser</string>
+    <string name="tool_flip">Caméra</string>
+    <string name="tool_res">Qualité</string>
+    <string name="tool_filter">Filtre</string>
+    <string name="tool_image">Image</string>
+    <string name="tool_video">Vidéo</string>
+    <string name="tool_text">Texte</string>
+    <string name="tool_tile">Vignette</string>
+    <string name="tool_mosaic">Mosaïque</string>
+    <string name="tool_mic">Micro</string>
+    <string name="tool_monitor">Écoute</string>
+    <string name="tool_captions">Sous-titres</string>
+    <string name="tool_sound">Son</string>
+    <string name="tool_cut">Rogner</string>
+    <string name="tool_save">Enregistrer</string>
+    <string name="pro_tagline">Tout débloqué. Rien envoyé.</string>
+    <string name="pro_badge_trial">%1$d jours gratuits</string>
+    <string name="pro_cta_trial">Essayer gratuitement</string>
+    <string name="pro_cta_buy">Continuer</string>
 </resources>

@@ -325,6 +325,7 @@ class MainActivity : AppCompatActivity() {
         binding.mosaicButton.setOnClickListener { showMosaicDialog() }
         binding.filterButton.setOnClickListener { showFilterDialog() }
         binding.settingsButton.setOnClickListener { showSettings() }
+        installPressFeedback(binding.root)
         pro.connect()
         refreshProMarks()
         if (!prefs.getBoolean("tips_shown", false)) { main.postDelayed({ showFirstRunTips() }, 1200) }
@@ -382,8 +383,7 @@ class MainActivity : AppCompatActivity() {
             previewSoundOn = !previewSoundOn
             binding.previewSoundButton.alpha = if (previewSoundOn) 1f else 0.5f
             onVideoPresenceChanged()
-            binding.previewSoundButton.setBackgroundResource(
-                if (previewSoundOn) R.drawable.bg_round_button_accent else R.drawable.bg_round_button)
+            setToolActive(binding.previewSoundButton, previewSoundOn)
             overlayStore.videoOverlay()?.let { o -> overlayPlayer?.volume = previewVolume(o) }
             tileVideos().forEach { v -> tilePlayers[v.id]?.volume = previewVolume(v) }
             Toast.makeText(this, if (previewSoundOn) R.string.preview_sound_on else R.string.preview_sound_off,
@@ -854,6 +854,28 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- Einstellungen & Tipps
 
+    /** Werkzeugtaste aktiv (weiß gefüllt, dunkles Symbol) oder Glas. */
+    private fun setToolActive(btn: android.widget.ImageButton, on: Boolean) {
+        btn.setBackgroundResource(if (on) R.drawable.bg_round_button_accent else R.drawable.bg_round_button)
+        btn.imageTintList = android.content.res.ColorStateList.valueOf(if (on) 0xFF141414.toInt() else 0xFFFFFFFF.toInt())
+    }
+
+    /**
+     * Druckfeedback nach Apple-Regel: Taste schrumpft beim Berühren (touch-down) auf 97 % und federt
+     * beim Loslassen zurück. Wird auf alle Tasten der Aufnahme- und Review-Ansicht gelegt.
+     */
+    private fun installPressFeedback(root: android.view.View) {
+        if (root is android.view.ViewGroup) { for (i in 0 until root.childCount) installPressFeedback(root.getChildAt(i)); if (root !is android.widget.Button) return }
+        if (root !is android.widget.ImageButton && root !is android.widget.Button && !(root is android.widget.TextView && root.id == R.id.qualityButton)) return
+        root.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(90).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
+            }
+            false
+        }
+    }
+
     private var proSheet: android.app.Dialog? = null
 
     /** Pro-Schranke: true = frei. Sonst Pro-Seite öffnen. */
@@ -866,8 +888,8 @@ class MainActivity : AppCompatActivity() {
         val crown = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_crown)!!
         btn.foreground = android.graphics.drawable.LayerDrawable(arrayOf(crown)).apply {
             setLayerGravity(0, android.view.Gravity.TOP or android.view.Gravity.END)
-            setLayerSize(0, (16 * dp).toInt(), (16 * dp).toInt())
-            setLayerInset(0, 0, (2 * dp).toInt(), (2 * dp).toInt(), 0)
+            setLayerSize(0, (14 * dp).toInt(), (14 * dp).toInt())
+            setLayerInset(0, 0, 0, 0, 0)
         }
         btn.alpha = 0.6f
     }
@@ -904,47 +926,83 @@ class MainActivity : AppCompatActivity() {
                 }
             })
         } else {
-            // Vorteile
+            // Kopf: Krone, ein Satz
+            box.addView(text("👑", 30f, 0xFFE4B85A.toInt(), center = true))
+            box.addView(text(getString(R.string.pro_tagline), 14f, 0xFFB7CFCB.toInt(), center = true).apply { setPadding(0, (4 * dp).toInt(), 0, pad) })
+            // Vorteile als Häkchen-Kacheln in zwei Spalten
             val benefits = resources.getStringArray(R.array.pro_benefits)
+            val grid = android.widget.GridLayout(this).apply { columnCount = 2 }
             benefits.forEach { b ->
-                box.addView(android.widget.LinearLayout(this).apply {
-                    orientation = android.widget.LinearLayout.HORIZONTAL; setPadding(0, (5 * dp).toInt(), 0, (5 * dp).toInt())
-                    addView(text("👑", 15f, 0xFFE4B85A.toInt()).apply { setPadding(0, 0, (10 * dp).toInt(), 0) })
-                    addView(text(b, 15f, 0xFFFFFFFF.toInt()))
+                grid.addView(android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding((10 * dp).toInt(), (9 * dp).toInt(), (10 * dp).toInt(), (9 * dp).toInt())
+                    background = android.graphics.drawable.GradientDrawable().apply { setColor(Sheet.CARD); cornerRadius = 12 * dp }
+                    addView(text("✓", 14f, Sheet.GREEN, bold = true).apply { setPadding(0, 0, (8 * dp).toInt(), 0) })
+                    addView(text(b, 12.5f, 0xFFFFFFFF.toInt()))
+                }, android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f), android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)).apply {
+                    width = 0; setMargins((4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt())
                 })
             }
-            // Preiskarten
+            box.addView(grid)
+            // Pläne als Auswahl: Jahr vorausgewählt
             val plans = pro.plans()
             val yearly = plans.firstOrNull { it.planId == Pro.PLAN_YEARLY }
             val monthly = plans.firstOrNull { it.planId == Pro.PLAN_MONTHLY }
-            fun card(title: CharSequence, price: CharSequence, sub: CharSequence?, highlight: Boolean, onClick: () -> Unit) = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                setPadding(pad, pad, pad, pad)
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(if (highlight) 0xFF3A1F2A.toInt() else Sheet.CARD); cornerRadius = 16 * dp
-                    setStroke((2 * dp).toInt(), if (highlight) Sheet.ACCENT else 0x33FFFFFF)
+            var chosen = if (yearly != null) Pro.PLAN_YEARLY else Pro.PLAN_MONTHLY
+            val planViews = ArrayList<Pair<String, android.view.View>>()
+            fun styleCard(v: android.view.View, selected: Boolean) {
+                v.background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (selected) 0x1AE4B85A else Sheet.CARD); cornerRadius = 16 * dp
+                    setStroke((1.5f * dp).toInt(), if (selected) 0xFFE4B85A.toInt() else 0x24FFFFFF)
                 }
-                addView(text(title, 16f, 0xFFFFFFFF.toInt(), bold = true))
-                addView(text(price, 22f, if (highlight) 0xFFE4B85A.toInt() else 0xFFFFFFFF.toInt(), bold = true).apply { setPadding(0, (4 * dp).toInt(), 0, 0) })
-                sub?.let { addView(text(it, 13f, 0xFFB7CFCB.toInt()).apply { setPadding(0, (4 * dp).toInt(), 0, 0) }) }
-                setOnClickListener { onClick() }
+                (v.findViewWithTag<android.view.View>("radio") as? android.widget.TextView)?.text = if (selected) "●" else "○"
             }
-            val lp = android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (12 * dp).toInt() }
+            fun card(planId: String, title: CharSequence, sub: CharSequence?, price: CharSequence, badge: CharSequence?): android.view.View {
+                val row = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(pad, (14 * dp).toInt(), pad, (14 * dp).toInt())
+                    addView(text("○", 18f, 0xFFE4B85A.toInt()).apply { tag = "radio"; setPadding(0, 0, (12 * dp).toInt(), 0) })
+                    addView(android.widget.LinearLayout(this@MainActivity).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
+                        addView(android.widget.LinearLayout(this@MainActivity).apply {
+                            orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                            addView(text(title, 16f, 0xFFFFFFFF.toInt(), bold = true))
+                            badge?.let { addView(text(it, 10f, 0xFF1A1400.toInt(), bold = true).apply {
+                                setPadding((8 * dp).toInt(), (2 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
+                                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFE4B85A.toInt()); cornerRadius = 7 * dp }
+                                layoutParams = android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = (8 * dp).toInt() }
+                            }) }
+                        })
+                        sub?.let { addView(text(it, 12.5f, 0xFFB7CFCB.toInt())) }
+                    }, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(text(price, 17f, 0xFFFFFFFF.toInt(), bold = true).apply { fontFeatureSettings = "tnum" })
+                    setOnClickListener { chosen = planId; planViews.forEach { (id, v) -> styleCard(v, id == chosen) } }
+                }
+                planViews.add(planId to row); styleCard(row, planId == chosen)
+                return row
+            }
+            val lp = android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (10 * dp).toInt() }
             if (plans.isEmpty()) {
                 box.addView(text(if (pro.lastError != null) getString(R.string.pro_prices_error) else getString(R.string.pro_prices_loading), 14f, 0xFFB7CFCB.toInt(), center = true).apply { setPadding(0, pad, 0, pad) })
             } else {
                 yearly?.let { y ->
                     val sub = if (y.hasTrial) getString(R.string.pro_trial_then, y.trialDays, y.price) else getString(R.string.pro_per_year)
-                    box.addView(card(getString(R.string.pro_yearly), y.price + " / " + getString(R.string.pro_year), sub, true) { proJustBought = true; if (!pro.buy(this, Pro.PLAN_YEARLY)) Toast.makeText(this, R.string.pro_prices_error, Toast.LENGTH_SHORT).show() }, lp)
+                    box.addView(card(Pro.PLAN_YEARLY, getString(R.string.pro_yearly), sub, y.price, if (y.hasTrial) getString(R.string.pro_badge_trial, y.trialDays) else null), lp)
                 }
-                monthly?.let { m ->
-                    box.addView(card(getString(R.string.pro_monthly), m.price + " / " + getString(R.string.pro_month), getString(R.string.pro_cancel_anytime), false) { proJustBought = true; if (!pro.buy(this, Pro.PLAN_MONTHLY)) Toast.makeText(this, R.string.pro_prices_error, Toast.LENGTH_SHORT).show() }, lp)
-                }
+                monthly?.let { m -> box.addView(card(Pro.PLAN_MONTHLY, getString(R.string.pro_monthly), getString(R.string.pro_cancel_anytime), m.price, null), lp) }
+                // Hauptknopf weiß
+                box.addView(android.widget.TextView(this).apply {
+                    text = getString(if (yearly?.hasTrial == true) R.string.pro_cta_trial else R.string.pro_cta_buy)
+                    textSize = 17f; setTextColor(0xFF141414.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+                    setPadding(0, (15 * dp).toInt(), 0, (15 * dp).toInt())
+                    background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = 14 * dp }
+                    setOnClickListener { proJustBought = true; if (!pro.buy(this@MainActivity, chosen)) Toast.makeText(this@MainActivity, R.string.pro_prices_error, Toast.LENGTH_SHORT).show() }
+                }, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (14 * dp).toInt() })
             }
-            box.addView(text(getString(R.string.pro_terms), 11.5f, 0xFF8A8B96.toInt()).apply { setPadding(0, pad, 0, 0) })
+            box.addView(text(getString(R.string.pro_terms), 11f, 0xFF8A8B96.toInt(), center = true).apply { setPadding(0, (10 * dp).toInt(), 0, 0) })
             box.addView(android.widget.TextView(this).apply {
-                text = getString(R.string.pro_restore); textSize = 14f; setTextColor(0xFFE4B85A.toInt()); gravity = android.view.Gravity.CENTER
-                setPadding(0, pad, 0, 0); setOnClickListener { pro.refresh(); Toast.makeText(this@MainActivity, R.string.pro_restoring, Toast.LENGTH_SHORT).show() }
+                text = getString(R.string.pro_restore); textSize = 13f; setTextColor(0xFFB7CFCB.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+                setPadding(0, (10 * dp).toInt(), 0, 0); setOnClickListener { pro.refresh(); Toast.makeText(this@MainActivity, R.string.pro_restoring, Toast.LENGTH_SHORT).show() }
             })
         }
         proSheet = Sheet(this).setTitle(if (isPro) R.string.pro_title else R.string.pro_title_upsell).setView(box).show()
@@ -1095,7 +1153,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
     // ---------------------------------------------------------------- Farbfilter
 
     private fun updateFilterButton() {
-        binding.filterButton.setBackgroundResource(if (compositor.colorFilter != 0) R.drawable.bg_round_button_accent else R.drawable.bg_round_button)
+        setToolActive(binding.filterButton, compositor.colorFilter != 0)
     }
 
     /** Filter-Auswahl als Vorschaukarten; wirkt sofort in Vorschau und Aufnahme (auch mitten im Segment). */
@@ -1175,7 +1233,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             val t = mosaic.tiles[mosaic.selected]
             binding.tileCameraButton.alpha = if (t.kind == de.codinix.videoeditor.overlay.Mosaic.KIND_CAMERA) 0.4f else 1f
         }
-        binding.mosaicButton.setBackgroundResource(if (mosaicActive) R.drawable.bg_round_button_accent else R.drawable.bg_round_button)
+        setToolActive(binding.mosaicButton, mosaicActive)
     }
 
     private var mosaicPopup: android.widget.PopupWindow? = null
@@ -1485,7 +1543,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
     /** Kachel-Modus an/aus: Hintergrund-ID an den Renderer, Kamera-Kachel anlegen/entfernen, Knopf einfärben. */
     private fun applyGreenscreenState() {
         val on = greenscreenActive
-        binding.greenscreenButton.setBackgroundResource(if (on) R.drawable.bg_round_button_accent else R.drawable.bg_round_button)
+        setToolActive(binding.greenscreenButton, on)
         compositor.backgroundOverlayId = if (on) overlayStore.videoOverlay()!!.id else 0L
         if (on && overlayStore.cameraOverlay() == null) {
             overlayStore.add(de.codinix.videoeditor.overlay.CameraOverlay(Overlay.newId()))
@@ -1543,7 +1601,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         overlayStore.items.map { it.id }.forEach { removeOverlay(it) }
         overlayStore.clear()
         if (hadBg) { compositor.backgroundOverlayId = 0L
-            binding.greenscreenButton.setBackgroundResource(R.drawable.bg_round_button) }
+            setToolActive(binding.greenscreenButton, false) }
         updateOverlayButtons(null)
     }
 
@@ -2382,12 +2440,16 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         main.removeCallbacks(playbackTicker)
         reviewOverlayPlayer?.pause()
         val p = player ?: return
-        // Vorschau: ganze Datei, Griffposition folgt dem Finger
-        p.pause()
-        p.setMediaItem(MediaItem.fromUri(Uri.fromFile(seg.file)))
+        // Vorschau: ganze Datei, Griffposition folgt dem Finger. Der Player läuft kurz an, bis das erste
+        // Bild gerendert ist (sonst bleibt der Vorhang der PlayerView schwarz), und pausiert dann.
+        p.setMediaItem(MediaItem.fromUri(Uri.fromFile(seg.file)), if (focusEnd) seg.outMs else seg.inMs)
         p.repeatMode = Player.REPEAT_MODE_OFF
+        p.volume = 0f
         p.prepare()
-        p.seekTo(if (focusEnd) seg.outMs else seg.inMs)
+        p.playWhenReady = true
+        p.addListener(object : Player.Listener {
+            override fun onRenderedFirstFrame() { p.pause(); p.volume = 1f; p.removeListener(this) }
+        })
         binding.review.captionView.captions = emptyList()
 
         val dp = resources.displayMetrics.density; val pad = (16 * dp).toInt()
@@ -2412,7 +2474,11 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
 
         var previewPlaying = false
         bar.onDragStart = { p.pause(); previewPlaying = false }
-        bar.onChange = { i, o, which -> p.seekTo(if (which == 0) i else o); updateInfo() }
+        bar.onChange = { i, o, which ->
+            // Beim Ziehen pausiert spulen; falls noch kein Bild gerendert wurde, kurz stumm anlaufen lassen
+            p.seekTo(if (which == 0) i else o); updateInfo()
+            if (p.videoSize.height == 0) { p.volume = 0f; p.play(); main.postDelayed({ if (!previewPlaying) { p.pause(); p.volume = 1f } }, 120) }
+        }
         bar.onDragEnd = { i, o ->
             // Kurz anspielen: Anfang ab Schnitt, Ende die letzten 2 Sekunden bis zum Schnitt
             val from = if (p.currentPosition >= o - 10) (o - 2000).coerceAtLeast(i) else i
@@ -3234,7 +3300,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             }
             overlayStore.clear()
             compositor.backgroundOverlayId = 0L
-            binding.greenscreenButton.setBackgroundResource(R.drawable.bg_round_button)
+            setToolActive(binding.greenscreenButton, false)
             updateOverlayButtons(null)
             captionSettings = loadDefaultCaptionSettings()
             clearSession()
