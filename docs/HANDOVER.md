@@ -21,7 +21,7 @@ _As of 2026-12-11 (task 6580d475; first written 2026-11-22, d04f27db; refreshed 
 3. Choose a PR-6 plan, then implement the 1.1.6 remainder and the Apple-design work the owner approves.
 4. Owner-side: `MainActivity.kt` split proposal ([MAINACTIVITY_SPLIT.md](MAINACTIVITY_SPLIT.md)), `build-test-lint` as required check.
 
-Open questions (not invented): why `v1.1.5` was never tagged; whether the Play production rollout has started (owner has not confirmed); no separate CONCEPT.md exists, the concept lives in HANDOVER §1 and §4; a `release-1.2.0-12` store build ("BabaCut 1.2.0 (Store-Build 12)", target `main`, 2026-12-05 21:02) is the newest GitHub release although `main`'s `app/build.gradle.kts` says 1.1.6 and no commit or `v1.2.0` tag has that version – provenance unclear.
+Open questions (not invented): why `v1.1.5` was never tagged; whether the Play production rollout has started (owner has not confirmed); the concept is in [CONCEPT.md](CONCEPT.md) (since 2026-12-13); a `release-1.2.0-12` store build ("BabaCut 1.2.0 (Store-Build 12)", target `main`, 2026-12-05 21:02) is the newest GitHub release although `main`'s `app/build.gradle.kts` says 1.1.6 and no commit or `v1.2.0` tag has that version – provenance unclear.
 
 ## Log
 
