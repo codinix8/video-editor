@@ -12,7 +12,9 @@ mit "Baba Regenbogen"-Rahmen), Mosaik (2–4 Kacheln, je Kamera/Bild/Video, live
 Untertitel per Whisper auf dem Gerät, Schnitt in der Review, Export bis 4K. Kein Konto, kein Upload, keine Werbung.
 Monetarisierung: **BabaCut Pro** (Abo, Google Play Billing).
 
-Inhaber/Marke: codinix8 (Firma "Codinix", Play-Console-Konto "Dev Team Z", privates Konto).
+Inhaber/Marke: codinix8. Play-Console-Konto bisher "Dev Team Z" (privat, ID 9190209253211992615); seit 13.12.2026 neues
+Organisationskonto **ZaPro UG** (ZaPro UG (haftungsbeschränkt), Siedlerstr. 7, 68623 Lampertheim; ID 8813412734356128145,
+`info@za-pro.com`) – App-Übertragung dorthin geplant, siehe §5.
 Zielgruppe: Creator; wichtig ist die persische Community (Farsi-Oberfläche, Namen Top/Ali/Baba, "Baba Regenbogen").
 
 ## 2. Repository und Build-Kette
@@ -103,6 +105,15 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
 - Abo in der Console: `babacut_pro` aktiv, Pläne `monthly` (netto so gesetzt, dass DE 2,99 € brutto) und `annual`
   (19,99 € brutto) mit Angebot `trial7`; alter Prepaid-Plan `yearly` inaktiv. Lizenztester: das Konto des Nutzers.
 - Play App Signing aktiv; Upload-Schlüssel `babacut-upload.jks` (Alias `babacut`, gültig bis 2054) liegt beim Nutzer.
+  **Nur `.aab` über den internen Test testen** – die GitHub-APK trägt die Upload-Signatur, überschreibt die Store-Fassung
+  und verliert BabaCut Pro (Owner 13.12.; Abhilfe: deinstallieren, aus dem Store installieren, "Käufe wiederherstellen").
+- Interner Test seit 13.12. auf **86 (1.2.0)** (PR #77, Apple-Design Pass 1).
+- **Firmenkonto (13.12.):** Organisationskonto "ZaPro UG" angelegt (ID 8813412734356128145, Inhaber `info@za-pro.com`,
+  D-U-N-S 314383270, Zahlungsprofil "ZaPro" auf die Firmendaten umgestellt, 25 $ bezahlt). Erledigt: Händlerstatus (DSA)
+  erklärt, Website babacut.io bestätigt (Search Console). Offen: Identitätsprüfung (Ausweis + Handelsregisterauszug, Owner),
+  Telefonbestätigung, danach **App-Übertragung** aus "Dev Team Z" (Einrichtung → App-Übertragung; braucht neue Konto-ID +
+  Transaktions-ID der 25 $). Altes, geschlossenes Konto "ZaPro" (8905946649699387706) nicht verwenden.
+  Details: `docs/changes/2026-12-13-company-account.md`.
 
 ## 6. Domain, Webseite, E-Mail
 
@@ -112,6 +123,8 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
   Geplant (nicht gebaut): Umbau "Live statt Post-Editing", Vergleichsseite, Blog, Glossar, Presseseite, llms.txt,
   rechtssicheres Impressum (Fragen an den Nutzer: Name/Firma, Anschrift, USt-ID, MStV, Telefon). Werbeaussagen sachlich (UWG).
 - Schrift: Vazirmatn selbst gehostet in `docs/assets/fonts/` (OFL), keine externen Schrift-/CSS-Links.
+- Firmendomain **za-pro.com** (Hosteurope, AutoDNS = `nsXX.domaincontrol.com`): Microsoft 365 (Outlook) für `info@za-pro.com`-Mail
+  und zugleich Google-Workspace-Domain (bestätigt 13.12. per TXT im KIS; "Gmail aktivieren" bewusst nicht ausgeführt).
 - E-Mail: Microsoft 365 Business Basic mit Domain babacut.io; DNS (MX, autodiscover, SPF) bei Hosteurope gesetzt;
   `support@babacut.io` als Alias am freigegebenen Postfach `supporter@`; DKIM noch offen.
 - Optional später: Claude-Code-Routine (geplanter Task) für tägliche Blog-Entwürfe als PR in `claude/`-Branch.
@@ -139,11 +152,14 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
 Agent rules: [CLAUDE.md](CLAUDE.md). Record map and rules: [docs/AI_NATION.md](docs/AI_NATION.md); roadmap, decisions, knowledge, known issues and done log are in `docs/`.
 Die Webseite bleibt reines HTML; alle `docs/*.md` sind per Glob ausgeschlossen.
 
-**Aktueller Stand (2026-12-11, Aufgabe 6580d475):**
+**Aktueller Stand (2026-12-13, abends):**
+- Organisationskonto ZaPro UG in der Play Console angelegt und bis auf Identität/Telefon eingerichtet; za-pro.com für Workspace bestätigt; interner Test auf 86. Fragment `docs/changes/2026-12-13-company-account.md`.
+
+**Stand 2026-12-11 (Aufgabe 6580d475):**
 - `main` hat versionCode 85 / 1.1.6 (PR #74: Segment-Trim, Schleifen-Audio; Merge 986d37b). Neuester Tag bleibt `v1.1.4`; `v1.1.5` wurde nie getaggt (Ursache offen; Entscheidung d44fe515).
 - Store-Build **release-1.1.6-11** (`BabaCut-1.1.6.aab`) per `workflow_dispatch` auf `main` erzeugt. Der Tag `v1.1.6` ließ sich aus der Sitzung nicht pushen (Git-Proxy weist Tag-Refs ab) und ist bitte vom Owner/Hub auf `986d37b` zu setzen.
-- Play: Produktionszugang laut Owner-Angabe im Chat am 05.12. erteilt, nicht in der Console geprüft. Händlerstatus mit Firmendaten offen.
+- Play: Produktionszugang erteilt (in der Console gesehen, 13.12.). Händlerstatus mit Firmendaten im neuen Konto erklärt (13.12.).
 - Offen: zwei PR-6-Pläne (docs/DECISIONS.md); Apple-Design-Konzept nur auf Branch `concept/apple-design-2026-12`; Impressum; Konzeptfragen 1–4.
 - Der Owner verlangt, die Dokumentation nach jedem Schritt vollständig nachzuziehen (Chat, 05.12.).
 
-**Nächste Schritte:** interner Test von 1.1.6 durch den Owner → Tag `v1.1.6` → gestaffelter Rollout. Parallel: Firmendaten (Händlerstatus, Impressum), PR-6-Plan wählen, Apple-Design nach Konzept.
+**Nächste Schritte:** Owner: Identitätsprüfung im Konto ZaPro UG, 86 (1.2.0) im internen Test prüfen (Pro wiederherstellen). Dann: App-Übertragung Dev Team Z → ZaPro UG, PR #77 mergen, gestaffelter Rollout; Impressum mit Firmendaten; Tag `v1.1.6`; Design-Pass 2.
