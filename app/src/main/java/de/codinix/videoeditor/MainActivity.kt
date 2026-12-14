@@ -914,22 +914,27 @@ class MainActivity : AppCompatActivity() {
             this.text = t; textSize = size; setTextColor(color); if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
             if (center) gravity = android.view.Gravity.CENTER
         }
+        // Kopf: Krone, ein Satz (beide Zustände)
+        box.addView(text("👑", 30f, 0xFFE4B85A.toInt(), center = true))
+        box.addView(text(getString(if (isPro) R.string.pro_active_short else R.string.pro_tagline), 14f, 0xFFB7CFCB.toInt(), center = true).apply { setPadding(0, (4 * dp).toInt(), 0, pad) })
         if (isPro) {
-            box.addView(text(getString(R.string.pro_active_title), 20f, 0xFFFFFFFF.toInt(), bold = true, center = true).apply { setPadding(0, pad, 0, pad / 2) })
-            box.addView(text(getString(R.string.pro_active_text), 14f, 0xFFB7CFCB.toInt(), center = true).apply { setPadding(0, 0, 0, pad) })
-            box.addView(android.widget.TextView(this).apply {
-                text = getString(R.string.pro_manage); textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); gravity = android.view.Gravity.CENTER
-                setPadding(pad, (13 * dp).toInt(), pad, (13 * dp).toInt())
-                background = android.graphics.drawable.GradientDrawable().apply { setColor(Sheet.CARD); cornerRadius = 12 * dp }
-                setOnClickListener {
-                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/account/subscriptions?sku=${Pro.SUB_ID}&package=$packageName")))
+            // Status-Karte: grüner Haken, "aktiv", ein Satz
+            box.addView(android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(pad, (14 * dp).toInt(), pad, (14 * dp).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0x1A34C759); cornerRadius = 16 * dp; setStroke((1.5f * dp).toInt(), Sheet.GREEN)
                 }
-            })
-        } else {
-            // Kopf: Krone, ein Satz
-            box.addView(text("👑", 30f, 0xFFE4B85A.toInt(), center = true))
-            box.addView(text(getString(R.string.pro_tagline), 14f, 0xFFB7CFCB.toInt(), center = true).apply { setPadding(0, (4 * dp).toInt(), 0, pad) })
-            // Vorteile als Häkchen-Kacheln in zwei Spalten
+                addView(text("✓", 20f, Sheet.GREEN, bold = true).apply { setPadding(0, 0, (12 * dp).toInt(), 0) })
+                addView(android.widget.LinearLayout(this@MainActivity).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    addView(text(getString(R.string.pro_active_title), 16f, 0xFFFFFFFF.toInt(), bold = true))
+                    addView(text(getString(R.string.pro_active_text), 12.5f, 0xFFB7CFCB.toInt()))
+                }, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (6 * dp).toInt() })
+        }
+        // Vorteile als Häkchen-Kacheln in zwei Spalten (beide Zustände)
+        run {
             val benefits = resources.getStringArray(R.array.pro_benefits)
             val grid = android.widget.GridLayout(this).apply { columnCount = 2 }
             benefits.forEach { b ->
@@ -944,6 +949,23 @@ class MainActivity : AppCompatActivity() {
                 })
             }
             box.addView(grid)
+        }
+        if (isPro) {
+            // Hauptknopf weiß: Abo verwalten (Play), darunter Wiederherstellen
+            box.addView(android.widget.TextView(this).apply {
+                text = getString(R.string.pro_manage)
+                textSize = 17f; setTextColor(0xFF141414.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+                setPadding(0, (15 * dp).toInt(), 0, (15 * dp).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = 14 * dp }
+                setOnClickListener {
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/account/subscriptions?sku=${Pro.SUB_ID}&package=$packageName")))
+                }
+            }, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (14 * dp).toInt() })
+            box.addView(android.widget.TextView(this).apply {
+                text = getString(R.string.pro_restore); textSize = 13f; setTextColor(0xFFB7CFCB.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+                setPadding(0, (10 * dp).toInt(), 0, 0); setOnClickListener { pro.refresh(); Toast.makeText(this@MainActivity, R.string.pro_restoring, Toast.LENGTH_SHORT).show() }
+            })
+        } else {
             // Pläne als Auswahl: Jahr vorausgewählt
             val plans = pro.plans()
             val yearly = plans.firstOrNull { it.planId == Pro.PLAN_YEARLY }
