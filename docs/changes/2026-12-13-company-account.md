@@ -28,13 +28,15 @@
   D-U-N-S – owner ticked the two legal boxes himself); **website verified** (babacut.io registered as a
   Search Console domain property under info@za-pro.com via TXT at Hosteurope, then "Bestätigungsanfrage
   senden" in the console → instantly verified because the same account owns the property).
-  Open: **identity verification** (ID + company document, owner), then **phone verification** (unlocked by
-  Google afterwards).
+  **Identity verification submitted by the owner on 15.12. (~14:30), status "in review"** (organisation document +
+  personal ID). Still open: Google's approval, then **phone verification** (unlocked afterwards).
+- 14.12.: Pro page active state redesigned (PR #77, versionCode 87, release-1.2.0-13); owner to upload the AAB to
+  the internal track.
 - Not done yet: the app transfer itself (needs the new account's verification finished and the 25 $
   transaction ID), merchant/payment profile check for subscriptions in the new account, imprint on babacut.io.
 
 ## Roadmap
-- [ ] Owner: identity verification in account 8813412734356128145 (ID + Handelsregisterauszug); phone check.
+- [x] Owner: identity verification submitted (15.12.) – waiting for Google's review; then phone check.
 - [ ] Transfer BabaCut (app ID 4974426727774548327) from Dev Team Z → ZaPro UG: Setup → App transfer,
       needs new account ID + 25 $ transaction ID; subscription `babacut_pro` moves with the app.
 - [ ] After the transfer: check payments profile/merchant settings in the new account (subscription payouts),

@@ -107,11 +107,11 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
 - Play App Signing aktiv; Upload-Schlüssel `babacut-upload.jks` (Alias `babacut`, gültig bis 2054) liegt beim Nutzer.
   **Nur `.aab` über den internen Test testen** – die GitHub-APK trägt die Upload-Signatur, überschreibt die Store-Fassung
   und verliert BabaCut Pro (Owner 13.12.; Abhilfe: deinstallieren, aus dem Store installieren, "Käufe wiederherstellen").
-- Interner Test seit 13.12. auf **86 (1.2.0)** (PR #77, Apple-Design Pass 1).
+- Interner Test seit 13.12. auf **86 (1.2.0)** (PR #77, Apple-Design Pass 1); **87** (Pro-Seite aktiv im neuen Design, release-1.2.0-13) am 14.12. gebaut.
 - **Firmenkonto (13.12.):** Organisationskonto "ZaPro UG" angelegt (ID 8813412734356128145, Inhaber `info@za-pro.com`,
   D-U-N-S 314383270, Zahlungsprofil "ZaPro" auf die Firmendaten umgestellt, 25 $ bezahlt). Erledigt: Händlerstatus (DSA)
-  erklärt, Website babacut.io bestätigt (Search Console). Offen: Identitätsprüfung (Ausweis + Handelsregisterauszug, Owner),
-  Telefonbestätigung, danach **App-Übertragung** aus "Dev Team Z" (Einrichtung → App-Übertragung; braucht neue Konto-ID +
+  erklärt, Website babacut.io bestätigt (Search Console). Identitätsprüfung am 15.12. eingereicht (in Prüfung);
+  danach Telefonbestätigung, danach **App-Übertragung** aus "Dev Team Z" (Einrichtung → App-Übertragung; braucht neue Konto-ID +
   Transaktions-ID der 25 $). Altes, geschlossenes Konto "ZaPro" (8905946649699387706) nicht verwenden.
   Details: `docs/changes/2026-12-13-company-account.md`.
 
