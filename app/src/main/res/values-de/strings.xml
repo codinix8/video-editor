@@ -303,4 +303,22 @@
     <string name="trim_hint">Griffe ziehen. Finger über den Streifen heben für Feinarbeit.</string>
     <string name="trim_apply">Übernehmen</string>
     <string name="trim_reset">Zurücksetzen</string>
+    <string name="tool_flip">Wechseln</string>
+    <string name="tool_res">Auflösung</string>
+    <string name="tool_filter">Filter</string>
+    <string name="tool_image">Bild</string>
+    <string name="tool_video">Video</string>
+    <string name="tool_text">Text</string>
+    <string name="tool_tile">Kachel</string>
+    <string name="tool_mosaic">Mosaik</string>
+    <string name="tool_mic">Mikro</string>
+    <string name="tool_monitor">Mithören</string>
+    <string name="tool_captions">Untertitel</string>
+    <string name="tool_sound">Ton</string>
+    <string name="tool_cut">Kürzen</string>
+    <string name="tool_save">Speichern</string>
+    <string name="pro_tagline">Alles freigeschaltet. Nichts hochgeladen.</string>
+    <string name="pro_badge_trial">%1$d Tage gratis</string>
+    <string name="pro_cta_trial">Kostenlos testen</string>
+    <string name="pro_cta_buy">Weiter</string>
 </resources>

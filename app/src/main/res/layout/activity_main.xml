@@ -23,10 +23,22 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="150dp"
+        android:background="@drawable/bg_scrim_top"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="240dp"
+        android:background="@drawable/bg_scrim_bottom"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
     <de.codinix.videoeditor.SegmentProgressView
         android:id="@+id/segmentBar"
         android:layout_width="0dp"
-        android:layout_height="6dp"
+        android:layout_height="4dp"
         android:layout_marginHorizontal="16dp"
         android:layout_marginTop="12dp"
         app:layout_constraintEnd_toEndOf="parent"
@@ -91,125 +103,294 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/statusText" />
 
-    <!-- Rechte Seitenleiste (scrollbar) -->
-    <ScrollView
+    <!-- Rechte Werkzeugleiste: drei Gruppen (Kamera · Inhalt · Ton), Apple-Design-Konzept -->
+    <LinearLayout
         android:id="@+id/rightBar"
         android:layout_width="wrap_content"
-        android:layout_height="0dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="8dp"
-        android:scrollbars="none"
-        android:overScrollMode="never"
-        android:requiresFadingEdge="vertical"
-        android:fadingEdgeLength="24dp"
-        app:layout_constraintBottom_toTopOf="@id/recordButton"
+        android:layout_marginEnd="10dp"
+        android:orientation="vertical"
+        android:gravity="end"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/settingsButton">
-
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_glass_group"
             android:orientation="vertical"
-            android:gravity="end">
-
-            <ImageButton
-            android:id="@+id/flipButton"
-            android:layout_width="52dp"
-            android:layout_marginBottom="10dp"
-            android:layout_height="52dp"
-            android:background="@drawable/bg_round_button"
-            android:contentDescription="@string/flip_camera"
-            android:src="@drawable/ic_flip_camera" />
-
-            <TextView
-            android:id="@+id/qualityButton"
-            android:layout_width="52dp"
-            android:layout_marginBottom="10dp"
-            android:layout_height="52dp"
-            android:background="@drawable/bg_round_button"
-            android:contentDescription="@string/quality"
-            android:gravity="center"
-            android:text="…"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-            <ImageButton
-            android:id="@+id/filterButton"
-            android:layout_width="52dp"
-            android:layout_marginBottom="10dp"
-            android:layout_height="52dp"
-            android:background="@drawable/bg_round_button"
-            android:contentDescription="@string/filter"
-            android:src="@drawable/ic_filter" />
-
-            <ImageButton
-            android:id="@+id/addImageButton"
-            android:layout_width="52dp"
-            android:layout_marginBottom="10dp"
-            android:layout_height="52dp"
-            android:background="@drawable/bg_round_button"
-            android:contentDescription="@string/add_image"
-            android:src="@drawable/ic_add_image" />
-
-            <ImageButton
-            android:id="@+id/addVideoButton"
-            android:layout_width="52dp"
-            android:layout_marginBottom="10dp"
-            android:layout_height="52dp"
-            android:background="@drawable/bg_round_button"
-            android:contentDescription="@string/add_video"
-            android:src="@drawable/ic_add_video" />
-
-            <ImageButton
-            android:id="@+id/addTextButton"
-            android:layout_width="52dp"
-            android:layout_marginBottom="10dp"
-            android:layout_height="52dp"
-            android:background="@drawable/bg_round_button"
-            android:contentDescription="@string/add_text"
-            android:src="@drawable/ic_text" />
-
-            <ImageButton
-            android:id="@+id/greenscreenButton"
-            android:layout_width="52dp"
-            android:layout_marginBottom="10dp"
-            android:layout_height="52dp"
-            android:background="@drawable/bg_round_button"
-            android:contentDescription="@string/greenscreen"
-            android:src="@drawable/ic_person_bg" />
-
-            <ImageButton
-            android:id="@+id/mosaicButton"
-            android:layout_width="52dp"
-            android:layout_marginBottom="10dp"
-            android:layout_height="52dp"
-            android:background="@drawable/bg_round_button"
-            android:contentDescription="@string/mosaic"
-            android:src="@drawable/ic_mosaic" />
-
-            <ImageButton
-            android:id="@+id/micButton"
-            android:layout_width="52dp"
-            android:layout_marginBottom="10dp"
-            android:layout_height="52dp"
-            android:background="@drawable/bg_round_button"
-            android:contentDescription="@string/mic_volume"
-            android:src="@drawable/ic_mic" />
-
-            <ImageButton
-            android:id="@+id/previewSoundButton"
-            android:layout_width="52dp"
-            android:layout_marginBottom="10dp"
-            android:layout_height="52dp"
-            android:alpha="0.5"
-            android:background="@drawable/bg_round_button"
-            android:contentDescription="@string/preview_sound"
-            android:src="@drawable/ic_headphones" />
-
+            android:padding="3dp">
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <ImageButton
+                    android:id="@+id/flipButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/tool_flip"
+                    android:scaleType="centerInside"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_flip_camera" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_flip"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <TextView
+                    android:id="@+id/qualityButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/quality"
+                    android:gravity="center"
+                    android:text="…"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_res"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <ImageButton
+                    android:id="@+id/filterButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/tool_filter"
+                    android:scaleType="centerInside"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_filter" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_filter"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
         </LinearLayout>
-    </ScrollView>
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_glass_group"
+            android:orientation="vertical"
+            android:padding="3dp">
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <ImageButton
+                    android:id="@+id/addImageButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/tool_image"
+                    android:scaleType="centerInside"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_add_image" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_image"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <ImageButton
+                    android:id="@+id/addVideoButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/tool_video"
+                    android:scaleType="centerInside"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_add_video" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_video"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <ImageButton
+                    android:id="@+id/addTextButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/tool_text"
+                    android:scaleType="centerInside"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_text" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_text"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <ImageButton
+                    android:id="@+id/greenscreenButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/tool_tile"
+                    android:scaleType="centerInside"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_person_bg" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_tile"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <ImageButton
+                    android:id="@+id/mosaicButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/tool_mosaic"
+                    android:scaleType="centerInside"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_mosaic" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_mosaic"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_glass_group"
+            android:orientation="vertical"
+            android:padding="3dp">
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <ImageButton
+                    android:id="@+id/micButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/tool_mic"
+                    android:scaleType="centerInside"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_mic" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_mic"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <ImageButton
+                    android:id="@+id/previewSoundButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/tool_monitor"
+                    android:scaleType="centerInside"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_headphones" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_monitor"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
     
 
     
@@ -399,9 +580,10 @@
         android:layout_width="56dp"
         android:layout_height="56dp"
         android:layout_marginStart="36dp"
-        android:background="@drawable/bg_round_button_accent"
+        android:background="@drawable/bg_solid_white"
         android:contentDescription="@string/finish"
         android:src="@drawable/ic_check"
+        app:tint="#141414"
         app:layout_constraintBottom_toBottomOf="@id/recordButton"
         app:layout_constraintStart_toEndOf="@id/recordButton"
         app:layout_constraintTop_toTopOf="@id/recordButton" />
