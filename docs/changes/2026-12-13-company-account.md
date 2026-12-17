@@ -35,8 +35,11 @@
 - Not done yet: the app transfer itself (needs the new account's verification finished and the 25 $
   transaction ID), merchant/payment profile check for subscriptions in the new account, imprint on babacut.io.
 
+- 17.12.: owner reports the new account is fully verified. Browser-agent runbook for the end-to-end transfer:
+  `docs/BROWSER_AGENT_APP_TRANSFER.md` (German, owner fills in the 25 $ transaction ID).
+
 ## Roadmap
-- [x] Owner: identity verification submitted (15.12.) – waiting for Google's review; then phone check.
+- [x] Owner: identity verification submitted (15.12.), account verified (17.12.).
 - [ ] Transfer BabaCut (app ID 4974426727774548327) from Dev Team Z → ZaPro UG: Setup → App transfer,
       needs new account ID + 25 $ transaction ID; subscription `babacut_pro` moves with the app.
 - [ ] After the transfer: check payments profile/merchant settings in the new account (subscription payouts),
