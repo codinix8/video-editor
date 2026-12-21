@@ -139,7 +139,7 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
 Agent rules: [CLAUDE.md](CLAUDE.md). Record map and rules: [docs/AI_NATION.md](docs/AI_NATION.md); roadmap, decisions, knowledge, known issues and done log are in `docs/`.
 Die Webseite bleibt reines HTML; alle `docs/*.md` sind per Glob ausgeschlossen.
 
-**Aktueller Stand (2026-12-17, Aufgabe e0cd7a5a):**
+**Aktueller Stand (2026-12-21, Aufgabe 38898408; geprüft gegen `main` fa8f3ba):**
 - `main` hat versionCode 85 / 1.1.6 (PR #74: Segment-Trim, Schleifen-Audio; Merge 986d37b; letzte `app/`-Änderung 01d6849, 05.12.). Neuester Tag bleibt `v1.1.4`; `v1.1.5` wurde nie getaggt (Ursache offen; Entscheidung d44fe515).
 - Store-Build **release-1.1.6-11** (`BabaCut-1.1.6.aab`) per `workflow_dispatch` auf `main` erzeugt. Der Tag `v1.1.6` ließ sich aus der Sitzung nicht pushen (Git-Proxy weist Tag-Refs ab) und ist bitte vom Owner/Hub auf `986d37b` zu setzen.
 - Neuester GitHub-Release ist **release-1.2.0-13** ("BabaCut 1.2.0 (Store-Build 13)", 14.12. 18:22), gebaut per `workflow_dispatch` von `release.yml` auf Branch `agent/design-1-2-0` (versionCode 87 / 1.2.0, letzter Commit 9a74190); `release-1.2.0-12` (05.12.) stammt vom selben Branch. Beide sind nicht auf `main`, ein Tag `v1.2.0` existiert nicht.

@@ -4,7 +4,7 @@ Full handbook (German): [`/HANDOVER.md`](../HANDOVER.md); §9 there holds the sa
 
 ## Current state
 
-_As of 2026-12-17 (task e0cd7a5a; first written 2026-11-22, d04f27db; refreshed 2026-11-28 to 2026-12-17). Checked on 2026-12-17 against `main` (07540bb): `app/build.gradle.kts` holds versionCode 85 / versionName 1.1.6 (last `app/` change 01d6849, 2026-12-05); `git ls-remote --tags origin` lists `v1.1.4` as the newest `v*` tag and no `v1.1.5` or `v1.1.6`; the newest GitHub release is `release-1.2.0-13` (2026-12-14), built from branch `agent/design-1-2-0` (versionCode 87 / 1.2.0), not from `main`._
+_As of 2026-12-21 (task 38898408; first written 2026-11-22, d04f27db; refreshed 2026-11-28 to 2026-12-17 (e0cd7a5a) and 2026-12-21). Checked on 2026-12-21 against `main` (fa8f3ba; the hub doc commits 7931f75, 66f9285 and fa8f3ba touch only `docs/KNOWLEDGE.md` and the fold): `app/build.gradle.kts` holds versionCode 85 / versionName 1.1.6 (last `app/` change 01d6849, 2026-12-05); `git ls-remote --tags origin` lists `v1.1.4` as the newest `v*` tag and no `v1.1.5` or `v1.1.6`; the newest GitHub release is `release-1.2.0-13` (2026-12-14), built from branch `agent/design-1-2-0` (versionCode 87 / 1.2.0), not from `main`._
 
 - BabaCut: Android editor for 9:16 videos ("edit while recording"). `main` = versionCode 85 / 1.1.6.
 - PR #74 (trim of segment start and end, non-destructive; review loop audio fix) is merged (merge 986d37b). Not tagged yet: the `v1.1.6` tag could not be pushed from the agent session (git proxy drops tag refs). Store build `release-1.1.6-11` (`BabaCut-1.1.6.aab`) produced via `workflow_dispatch` of `release.yml` on `main`.
