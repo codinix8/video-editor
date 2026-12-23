@@ -294,10 +294,18 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // Android 15+ zeichnet unter Statusleiste, Kameraausschnitt und Navigationsleiste: Bedienelemente freihalten.
+        // Auf älteren Versionen kommen hier Nullen an, dort ändert sich nichts.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val b = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
         // Kamera-App: Bildschirm bleibt an, sonst schaltet Android bei längeren Aufnahmen ab
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         CrashLog.install(applicationContext)
+        TempFiles.purgeAudio(cacheDir)
         showCrashReportIfAny()
         recoverSessionIfAny()
         prefetchCaptionModel()
@@ -1155,7 +1163,8 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putBoolean("tips_shown", false).putBoolean("tip_headphones_shown", false).putInt("file_browser_hint_count", 0).apply(); showFirstRunTips()
         }
         sec.button(getString(R.string.settings_crash)) {
-            val rep = CrashLog.previous(this)?.let { CrashLog.localised(this, it) }
+            val rep = listOfNotNull(CrashLog.previous(this)?.let { CrashLog.localised(this, it) }, CrashLog.systemExits(this))
+                .joinToString("\n\n––––––––\n\n").ifEmpty { null }
             if (rep == null) Toast.makeText(this, R.string.settings_no_crash, Toast.LENGTH_SHORT).show()
             else Sheet(this).setTitle(R.string.settings_crash)
                 .setView(android.widget.TextView(this).apply { text = rep; textSize = 11f; typeface = android.graphics.Typeface.MONOSPACE; setTextIsSelectable(true); setTextColor(0xFFDDDDE2.toInt()) })
@@ -2481,6 +2490,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 }
             } finally {
                 engine?.close()
+                segs.forEach { OverlayAudioRenderer.evict(it.first, cacheDir) }
             }
         }
     }
@@ -3041,6 +3051,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         bgExecutor.execute {
             try {
                 val wav = File(cacheDir, "review_ovl_$gen.wav")
+                TempFiles.purgeReviewMixes(cacheDir)   // Player der vorigen Fassung ist oben schon freigegeben
                 if (!Exporter.renderMixWav(this, mixes, totalMs, wav)) {
                     main.post { reviewWaitingForAudio = false; player?.play() }
                     return@execute
@@ -3115,6 +3126,9 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         main.removeCallbacks(playbackTicker)
         player?.release(); player = null
         reviewOverlayPlayer?.release(); reviewOverlayPlayer = null
+        reviewWavGeneration++   // laufendes Rendern verwerfen
+        reviewWaitingForAudio = false
+        bgExecutor.execute { TempFiles.purgeReviewMixes(cacheDir) }
         binding.review.playerView.player = null
         binding.review.root.visibility = android.view.View.GONE
         binding.previewView.visibility = android.view.View.VISIBLE

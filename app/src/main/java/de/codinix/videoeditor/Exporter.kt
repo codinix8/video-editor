@@ -153,13 +153,14 @@ class Exporter(private val context: Context) {
             // Overlay-Ton zuerst selbst zu fertigen WAV-Spuren rendern, dann mit Media3 mischen
             listener.onProgress(0)
             worker.execute {
+                val wav = File(context.cacheDir, "ovl_mix_${System.currentTimeMillis()}.wav")
                 try {
                     val totalMs = segments.sumOf { it.durationUs() } / 1000
-                    val wav = File(context.cacheDir, "ovl_mix_${System.currentTimeMillis()}.wav")
                     val wavs = if (renderMixWav(context, audioMix, totalMs, wav)) listOf(wav) else emptyList()
                     main.post { transform(segments, targetHeight, outFile, listener, wavs, micGain) }
                 } catch (e: Exception) {
                     Log.e(TAG, "Overlay-Ton rendern fehlgeschlagen", e)
+                    wav.delete()
                     main.post { listener.onError(context.getString(R.string.err_overlay_audio, errorText(e))) }
                 }
             }
@@ -239,20 +240,23 @@ class Exporter(private val context: Context) {
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     transformer = null
+                    audioWavs.forEach { it.delete() }
                     worker.execute {
                         try {
                             val uri = saveToGallery(outFile)
-                            outFile.delete()
                             main.post { listener.onDone(uri) }
                         } catch (e: Exception) {
+                            Log.e(TAG, "Speichern in der Galerie fehlgeschlagen", e)
                             main.post { listener.onError(errorText(e, R.string.err_save_failed)) }
-                        }
+                        } finally { outFile.delete() }
                     }
                 }
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                     Log.e(TAG, "Transformer-Fehler", exportException)
                     transformer = null
+                    audioWavs.forEach { it.delete() }
+                    outFile.delete()
                     listener.onError(context.getString(R.string.err_encode_failed, exportException.errorCode))
                 }
             })
@@ -327,7 +331,13 @@ class Exporter(private val context: Context) {
             }
             val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw UserFacingException(R.string.err_mediastore)
-            resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+            try {
+                (resolver.openOutputStream(uri) ?: throw UserFacingException(R.string.err_mediastore))
+                    .use { out -> file.inputStream().use { it.copyTo(out) } }
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)   // sonst bleibt ein unsichtbarer, halb geschriebener Eintrag zurück
+                throw e
+            }
             values.clear()
             values.put(MediaStore.Video.Media.IS_PENDING, 0)
             resolver.update(uri, values, null, null)

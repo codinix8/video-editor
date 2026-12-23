@@ -1,0 +1,69 @@
+# Instrumented tests (app/src/androidTest) on an API 35 emulator: real Media3 export, checked frame by frame.
+# Read-only, no secrets, publishes nothing. Results also appear as annotations on the check run.
+name: Device tests
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'app/src/main/java/de/codinix/videoeditor/Exporter.kt'
+      - 'app/src/main/java/de/codinix/videoeditor/OverlayAudioRenderer.kt'
+      - 'app/src/main/java/de/codinix/videoeditor/VideoConcat.kt'
+      - 'app/src/main/java/de/codinix/videoeditor/whisper/**'
+      - 'app/src/androidTest/**'
+      - 'app/build.gradle.kts'
+      - '.github/workflows/device-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: true
+      - name: Install SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0" "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > /dev/null
+      - name: Build
+        run: chmod +x gradlew && ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
+      - name: Start emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n dev -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd dev -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          ADB="$ANDROID_HOME/platform-tools/adb"; "$ADB" start-server
+          t0=$SECONDS
+          until [ "$(timeout 10 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+            [ $((SECONDS - t0)) -lt 600 ] || { tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            sleep 5
+          done
+      - name: Run instrumented tests
+        run: |
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          "$ADB" install -r -g "$(find app/build/outputs/apk/debug -name '*.apk' | head -1)"
+          "$ADB" install -r -g "$(find app/build/outputs/apk/androidTest -name '*.apk' | head -1)"
+          PKG=$("$ADB" shell pm list instrumentation | grep babacut | sed 's/instrumentation:\([^ ]*\).*/\1/' | tr -d '\r')
+          "$ADB" logcat -c || true
+          timeout 1200 "$ADB" shell am instrument -w -r "$PKG" | tr -d '\r' | tee result.txt
+          "$ADB" logcat -d -s DeviceTest:I Exporter:E AndroidRuntime:E | tail -60 | tee log.txt
+          { grep -E "DeviceTest" log.txt; grep -E "^(OK|FAILURES|Tests run)|AssertionError|Exception:|Process crashed" result.txt; } | cut -c1-400 | head -9 | while IFS= read -r l; do echo "::notice::$l"; done
+          grep -q "^OK (" result.txt
