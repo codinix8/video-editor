@@ -2292,7 +2292,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 var offsetMs = 0L
                 var frameOffset = 0
                 val totalFrames = pcm.size
-                segs.forEachIndexed { si, (_, durMs) ->
+                segs.forEachIndexed { si, (_, _, durMs) ->
                     val frames = (durMs * rate / 1000).toInt().coerceAtMost(totalFrames - frameOffset).coerceAtLeast(0)
                     if (frames > rate / 2) {   // unter 0,5 s lohnt keine Erkennung
                         val slice = pcm.copyOfRange(frameOffset, frameOffset + frames)
@@ -2314,7 +2314,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                     offsetMs += durMs
                 }
                 val boundaries = ArrayList<Long>(); var acc = 0L
-                segs.forEach { acc += it.second; boundaries.add(acc) }
+                segs.forEach { acc += it.third; boundaries.add(acc) }
                 val chunks = de.codinix.videoeditor.whisper.Caption.chunkSentences(
                     sentences, sentenceStarts = sentenceStarts, boundariesMs = boundaries.dropLast(1))
                 val result = object { val language = detected }
@@ -3590,7 +3590,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
     companion object {
         private const val TAG = "VideoEditor"
         /** Gesamtlänge einer Aufnahme (Produktlimit, wie TikTok-Kurzvideos). */
-        const val MAX_TOTAL_MS = 5 * 60_000L
+        const val MAX_TOTAL_MS = 10 * 60_000L
         private val QUALITY_ORDER = listOf(Quality.UHD, Quality.FHD, Quality.HD, Quality.SD)
     }
 }

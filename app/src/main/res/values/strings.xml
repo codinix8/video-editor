@@ -118,7 +118,7 @@
     <string name="captions_emojis">Show emojis (e.g. Iran 🇮🇷, love ❤️)</string>
     <string name="captions_edit">Edit</string>
     <string name="captions_edit_title">Edit captions</string>
-    <string name="limit_reached">Maximum length of 5 minutes reached – delete segments to continue recording</string>
+    <string name="limit_reached">Maximum length of 10 minutes reached – delete segments to continue recording</string>
     <string name="low_space">Low storage: only %1$.1f GB free</string>
     <string name="mosaic">Mosaic</string>
     <string name="mosaic_title">Mosaic grid</string>

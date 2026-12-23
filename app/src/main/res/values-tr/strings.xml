@@ -118,7 +118,7 @@
     <string name="captions_emojis">Emoji göster (örn. İran 🇮🇷, aşk ❤️)</string>
     <string name="captions_edit">Düzenle</string>
     <string name="captions_edit_title">Altyazıları düzenle</string>
-    <string name="limit_reached">En fazla 5 dakikaya ulaşıldı – devam etmek için bölüm sil</string>
+    <string name="limit_reached">En fazla 10 dakikaya ulaşıldı – devam etmek için bölüm sil</string>
     <string name="low_space">Az depolama: yalnızca %1$.1f GB boş</string>
     <string name="mosaic">Mozaik</string>
     <string name="mosaic_title">Mozaik ızgarası</string>

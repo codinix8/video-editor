@@ -118,7 +118,7 @@
     <string name="captions_emojis">Mostrar emojis (p. ej. Irán 🇮🇷, amor ❤️)</string>
     <string name="captions_edit">Editar</string>
     <string name="captions_edit_title">Editar subtítulos</string>
-    <string name="limit_reached">Límite de 5 minutos alcanzado – borra segmentos para seguir grabando</string>
+    <string name="limit_reached">Límite de 10 minutos alcanzado – borra segmentos para seguir grabando</string>
     <string name="low_space">Poco espacio: solo %1$.1f GB libres</string>
     <string name="mosaic">Mosaico</string>
     <string name="mosaic_title">Cuadrícula del mosaico</string>

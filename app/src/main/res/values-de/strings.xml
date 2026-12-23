@@ -118,7 +118,7 @@
     <string name="captions_emojis">Emojis anzeigen (z. B. Iran 🇮🇷, Liebe ❤️)</string>
     <string name="captions_edit">Bearbeiten</string>
     <string name="captions_edit_title">Untertitel bearbeiten</string>
-    <string name="limit_reached">Maximale Länge von 5 Minuten erreicht – Segmente löschen, um weiter aufzunehmen</string>
+    <string name="limit_reached">Maximale Länge von 10 Minuten erreicht – Segmente löschen, um weiter aufzunehmen</string>
     <string name="low_space">Wenig Speicherplatz: nur noch %1$.1f GB frei</string>
     <string name="mosaic">Mosaik</string>
     <string name="mosaic_title">Mosaik-Raster</string>

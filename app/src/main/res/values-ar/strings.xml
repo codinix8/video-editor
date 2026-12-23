@@ -118,7 +118,7 @@
     <string name="captions_emojis">إظهار الرموز التعبيرية (مثل إيران 🇮🇷، حب ❤️)</string>
     <string name="captions_edit">تعديل</string>
     <string name="captions_edit_title">تعديل الترجمة</string>
-    <string name="limit_reached">تم الوصول إلى الحد الأقصى 5 دقائق – احذف مقاطع للمتابعة</string>
+    <string name="limit_reached">تم الوصول إلى الحد الأقصى 10 دقائق – احذف مقاطع للمتابعة</string>
     <string name="low_space">مساحة قليلة: %1$.1f غ.ب فقط متاحة</string>
     <string name="mosaic">فسيفساء</string>
     <string name="mosaic_title">شبكة الفسيفساء</string>
