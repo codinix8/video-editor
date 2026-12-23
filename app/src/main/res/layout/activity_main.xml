@@ -104,16 +104,25 @@
         app:layout_constraintTop_toBottomOf="@id/statusText" />
 
     <!-- Rechte Werkzeugleiste: drei Gruppen (Kamera · Inhalt · Ton), Apple-Design-Konzept -->
+    <ScrollView
+        android:id="@+id/rightBarScroll"
+        android:layout_width="wrap_content"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="8dp"
+        android:scrollbars="none"
+        android:overScrollMode="never"
+        android:clipToPadding="false"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/settingsButton"
+        app:layout_constraintBottom_toTopOf="@id/recordButton">
     <LinearLayout
         android:id="@+id/rightBar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:layout_marginEnd="10dp"
         android:orientation="vertical"
-        android:gravity="end"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/settingsButton">
+        android:gravity="end">
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -416,6 +425,7 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+    </ScrollView>
     
 
     
