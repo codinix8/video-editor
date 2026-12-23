@@ -321,4 +321,22 @@
     <string name="pro_badge_trial">%1$d Tage gratis</string>
     <string name="pro_cta_trial">Kostenlos testen</string>
     <string name="pro_cta_buy">Weiter</string>
+    <!-- Background music -->
+    <string name="tool_music">Musik</string>
+    <string name="music_title">Hintergrundmusik</string>
+    <string name="music_track">Titel</string>
+    <string name="music_none">Keine Musik</string>
+    <string name="music_volume">Musik-Lautstärke</string>
+    <string name="music_auto">Bei jeder neuen Aufnahme Musik abspielen</string>
+    <string name="music_auto_hint">Der gewählte Titel läuft ab der ersten Sekunde in Schleife unter der Aufnahme – jederzeit änderbar oder auf 0 stellbar.</string>
+    <string name="music_default_track">Standard-Titel</string>
+    <string name="settings_music">Hintergrundmusik</string>
+    <string name="music_library_loading">Musikbibliothek wird geladen…</string>
+    <string name="music_library_error">Die Musikbibliothek konnte nicht geladen werden – Verbindung prüfen und erneut versuchen.</string>
+    <string name="music_downloading">Titel wird geladen… %1$d %%</string>
+    <string name="music_not_ready">Musik wird noch geladen – sie startet mit der nächsten Aufnahme.</string>
+    <string name="music_monitor_hint">Mithören einschalten, um die Musik beim Aufnehmen zu hören (Kopfhörer nutzen, sonst nimmt das Mikrofon sie mit auf).</string>
+    <string name="music_live_hint">Änderungen gelten ab jetzt in der Aufnahme.</string>
+    <string name="music_later_hint">Gilt für den Rest der Aufnahme. Für das ganze Video: Ton in der Review.</string>
+    <string name="sound_track_music">Musik: %1$s</string>
 </resources>

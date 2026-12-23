@@ -106,7 +106,9 @@ class DraftStore(context: Context) {
         val captionSettings: de.codinix.videoeditor.whisper.CaptionSettings = de.codinix.videoeditor.whisper.CaptionSettings(),
         val mosaic: de.codinix.videoeditor.overlay.Mosaic? = null,
         val reviewTexts: List<de.codinix.videoeditor.whisper.ReviewText> = emptyList(),
-        val trims: List<Trim> = emptyList()
+        val trims: List<Trim> = emptyList(),
+        /** Background music loop (see MusicLoop.toJson), null = none. */
+        val music: JSONObject? = null
     )
 
     fun list(): List<Info> = root.listFiles()?.mapNotNull { dir ->
@@ -133,7 +135,8 @@ class DraftStore(context: Context) {
         reviewTexts: List<de.codinix.videoeditor.whisper.ReviewText> = emptyList(),
         micGains: List<Float> = emptyList(),
         auto: Boolean = false,
-        trims: List<Trim> = emptyList()
+        trims: List<Trim> = emptyList(),
+        music: JSONObject? = null
     ): Info {
         val id = System.currentTimeMillis().toString()
         val dir = File(root, id).apply { mkdirs() }
@@ -196,6 +199,7 @@ class DraftStore(context: Context) {
             .put("segments", segArr)
             .put("overlays", ovArr)
             .put("audioTracks", trArr)
+            .put("music", music ?: JSONObject.NULL)
             .put("captions", de.codinix.videoeditor.whisper.Caption.listToJson(captions))
             .put("captionSettings", captionSettings.toJson())
             .put("reviewTexts", de.codinix.videoeditor.whisper.ReviewText.listToJson(reviewTexts))
@@ -273,6 +277,7 @@ class DraftStore(context: Context) {
             .put("segments", segArr)
             .put("overlays", ovArr)
             .put("audioTracks", trArr)
+            .put("music", session.optJSONObject("music") ?: JSONObject.NULL)
             .put("captions", session.optJSONArray("captions") ?: JSONArray())
             .put("captionSettings", session.optJSONObject("captionSettings") ?: JSONObject())
             .put("reviewTexts", session.optJSONArray("reviewTexts") ?: JSONArray())
@@ -379,7 +384,8 @@ class DraftStore(context: Context) {
         val loaded = Loaded(segments, micGains, overlays, j.getInt("lensFacing"), quality, tracks,
             de.codinix.videoeditor.whisper.Caption.listFromJson(j.optJSONArray("captions")),
             de.codinix.videoeditor.whisper.CaptionSettings.fromJson(j.optJSONObject("captionSettings")), mosaic,
-            de.codinix.videoeditor.whisper.ReviewText.listFromJson(j.optJSONArray("reviewTexts")), trims)
+            de.codinix.videoeditor.whisper.ReviewText.listFromJson(j.optJSONArray("reviewTexts")), trims,
+            music = j.optJSONObject("music"))
         delete(info)
         return loaded
     }

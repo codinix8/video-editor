@@ -321,4 +321,22 @@
     <string name="pro_badge_trial">%1$d days free</string>
     <string name="pro_cta_trial">Start free trial</string>
     <string name="pro_cta_buy">Continue</string>
+    <!-- Background music -->
+    <string name="tool_music">Music</string>
+    <string name="music_title">Background music</string>
+    <string name="music_track">Track</string>
+    <string name="music_none">No music</string>
+    <string name="music_volume">Music volume</string>
+    <string name="music_auto">Play music on every new recording</string>
+    <string name="music_auto_hint">The chosen track loops under the recording from the first second – change or mute it any time.</string>
+    <string name="music_default_track">Default track</string>
+    <string name="settings_music">Background music</string>
+    <string name="music_library_loading">Loading the music library…</string>
+    <string name="music_library_error">The music library could not be loaded – check your connection and try again.</string>
+    <string name="music_downloading">Loading track… %1$d %%</string>
+    <string name="music_not_ready">Music is still loading – it will start with the next recording.</string>
+    <string name="music_monitor_hint">Turn on monitoring to hear the music while recording (use headphones, otherwise the microphone picks it up).</string>
+    <string name="music_live_hint">Changes apply from now on in the recording.</string>
+    <string name="music_later_hint">Applies to the rest of the recording. For the whole video use Sound in the review.</string>
+    <string name="sound_track_music">Music: %1$s</string>
 </resources>

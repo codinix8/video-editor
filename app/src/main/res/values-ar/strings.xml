@@ -326,4 +326,22 @@
     <string name="pro_badge_trial">%1$d أيام مجانًا</string>
     <string name="pro_cta_trial">ابدأ التجربة المجانية</string>
     <string name="pro_cta_buy">متابعة</string>
+    <!-- Background music -->
+    <string name="tool_music">موسيقى</string>
+    <string name="music_title">موسيقى الخلفية</string>
+    <string name="music_track">المقطوعة</string>
+    <string name="music_none">بدون موسيقى</string>
+    <string name="music_volume">مستوى صوت الموسيقى</string>
+    <string name="music_auto">تشغيل الموسيقى مع كل تسجيل جديد</string>
+    <string name="music_auto_hint">تُشغَّل المقطوعة المختارة بشكل متكرر تحت التسجيل من الثانية الأولى – يمكنك تغييرها أو كتمها في أي وقت.</string>
+    <string name="music_default_track">المقطوعة الافتراضية</string>
+    <string name="settings_music">موسيقى الخلفية</string>
+    <string name="music_library_loading">جارٍ تحميل مكتبة الموسيقى…</string>
+    <string name="music_library_error">تعذّر تحميل مكتبة الموسيقى – تحقق من الاتصال وحاول مجددًا.</string>
+    <string name="music_downloading">جارٍ تحميل المقطوعة… %1$d %%</string>
+    <string name="music_not_ready">ما زالت الموسيقى قيد التحميل – ستبدأ مع التسجيل التالي.</string>
+    <string name="music_monitor_hint">فعّل الاستماع لسماع الموسيقى أثناء التسجيل (استخدم سماعات، وإلا سيلتقطها الميكروفون).</string>
+    <string name="music_live_hint">تسري التغييرات من الآن في التسجيل.</string>
+    <string name="music_later_hint">تسري على بقية التسجيل. للفيديو كله: الصوت في المراجعة.</string>
+    <string name="sound_track_music">الموسيقى: %1$s</string>
 </resources>

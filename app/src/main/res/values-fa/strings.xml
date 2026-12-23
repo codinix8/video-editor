@@ -321,4 +321,22 @@
     <string name="pro_badge_trial">%1$d روز رایگان</string>
     <string name="pro_cta_trial">آزمایش رایگان</string>
     <string name="pro_cta_buy">ادامه</string>
+    <!-- Background music -->
+    <string name="tool_music">موسیقی</string>
+    <string name="music_title">موسیقی پس‌زمینه</string>
+    <string name="music_track">قطعه</string>
+    <string name="music_none">بدون موسیقی</string>
+    <string name="music_volume">بلندی موسیقی</string>
+    <string name="music_auto">پخش موسیقی در هر ضبط جدید</string>
+    <string name="music_auto_hint">قطعهٔ انتخابی از ثانیهٔ اول زیر ضبط به‌صورت حلقه پخش می‌شود – هر زمان قابل تغییر یا صفر کردن است.</string>
+    <string name="music_default_track">قطعهٔ پیش‌فرض</string>
+    <string name="settings_music">موسیقی پس‌زمینه</string>
+    <string name="music_library_loading">در حال بارگیری کتابخانهٔ موسیقی…</string>
+    <string name="music_library_error">کتابخانهٔ موسیقی بارگیری نشد – اتصال را بررسی کن و دوباره امتحان کن.</string>
+    <string name="music_downloading">در حال بارگیری قطعه… %1$d %%</string>
+    <string name="music_not_ready">موسیقی هنوز در حال بارگیری است – با ضبط بعدی شروع می‌شود.</string>
+    <string name="music_monitor_hint">برای شنیدن موسیقی هنگام ضبط، مانیتور را روشن کن (از هدفون استفاده کن، وگرنه میکروفون آن را ضبط می‌کند).</string>
+    <string name="music_live_hint">تغییرات از همین لحظه در ضبط اعمال می‌شود.</string>
+    <string name="music_later_hint">برای ادامهٔ ضبط اعمال می‌شود. برای کل ویدیو: صدا در بازبینی.</string>
+    <string name="sound_track_music">موسیقی: %1$s</string>
 </resources>

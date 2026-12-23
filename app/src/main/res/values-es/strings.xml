@@ -321,4 +321,22 @@
     <string name="pro_badge_trial">%1$d días gratis</string>
     <string name="pro_cta_trial">Probar gratis</string>
     <string name="pro_cta_buy">Continuar</string>
+    <!-- Background music -->
+    <string name="tool_music">Música</string>
+    <string name="music_title">Música de fondo</string>
+    <string name="music_track">Pista</string>
+    <string name="music_none">Sin música</string>
+    <string name="music_volume">Volumen de la música</string>
+    <string name="music_auto">Reproducir música en cada grabación nueva</string>
+    <string name="music_auto_hint">La pista elegida suena en bucle bajo la grabación desde el primer segundo – cámbiala o ponla a 0 cuando quieras.</string>
+    <string name="music_default_track">Pista predeterminada</string>
+    <string name="settings_music">Música de fondo</string>
+    <string name="music_library_loading">Cargando la biblioteca de música…</string>
+    <string name="music_library_error">No se pudo cargar la biblioteca de música – revisa la conexión e inténtalo de nuevo.</string>
+    <string name="music_downloading">Cargando pista… %1$d %%</string>
+    <string name="music_not_ready">La música aún se está cargando – empezará con la próxima grabación.</string>
+    <string name="music_monitor_hint">Activa la escucha para oír la música al grabar (usa auriculares, si no el micrófono la capta).</string>
+    <string name="music_live_hint">Los cambios se aplican desde ahora en la grabación.</string>
+    <string name="music_later_hint">Se aplica al resto de la grabación. Para todo el vídeo: Sonido en la revisión.</string>
+    <string name="sound_track_music">Música: %1$s</string>
 </resources>

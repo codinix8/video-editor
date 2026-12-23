@@ -372,6 +372,31 @@
                 android:paddingTop="2dp"
                 android:paddingBottom="3dp">
                 <ImageButton
+                    android:id="@+id/musicButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_round_button"
+                    android:contentDescription="@string/tool_music"
+                    android:scaleType="centerInside"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_music" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tool_music"
+                    android:textColor="#E6FFFFFF"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:maxLines="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="46dp"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:paddingTop="2dp"
+                android:paddingBottom="3dp">
+                <ImageButton
                     android:id="@+id/previewSoundButton"
                     android:layout_width="36dp"
                     android:layout_height="36dp"

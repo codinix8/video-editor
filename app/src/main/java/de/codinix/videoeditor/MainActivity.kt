@@ -103,6 +103,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Player für das Video-Overlay; läuft nur während der Aufnahme, immer stumm. */
     private var overlayPlayer: ExoPlayer? = null
+    /** Hintergrundmusik aus der Bibliothek (Schleife) und ihr Player (nur zum Mithören). */
+    private var musicLoop: MusicLoop? = null
+    private var musicPlayer: ExoPlayer? = null
     private val bgExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     /**
@@ -130,7 +133,10 @@ class MainActivity : AppCompatActivity() {
             ?: emptyList()
         val tiles = tileVideos().filter { it.soundOn && it.durationMs > 0 }
             .map { Exporter.AudioMix(it.file, it.startOffsetMs, it.durationMs, it.volume, timeline = it.rendererTimeline()) }
-        return past + current + tiles
+        val music = musicLoop?.takeIf { it.soundOn && it.durationMs > 0 }
+            ?.let { listOf(Exporter.AudioMix(it.file, it.startOffsetMs, it.durationMs, it.volume, timeline = it.rendererTimeline())) }
+            ?: emptyList()
+        return past + current + tiles + music
     }
 
     /** Nach dem Löschen von Segmenten: Spuren hinter dem neuen Ende verwerfen, Rest kürzen. */
@@ -143,6 +149,11 @@ class MainActivity : AppCompatActivity() {
         }
         overlayStore.videoOverlay()?.trimEvents(totalMs)
         tileVideos().forEach { it.trimEvents(totalMs) }
+        musicLoop?.let { m ->
+            m.trimEvents(totalMs)
+            if (totalMs < m.startOffsetMs) { m.startOffsetMs = totalMs; m.events.clear() }
+            musicPlayer?.let { p -> if (p.playbackState != Player.STATE_IDLE) p.seekTo(m.sourcePositionAt(totalMs)) }
+        }
     }
 
     private fun isFileReferenced(f: File): Boolean =
@@ -325,6 +336,13 @@ class MainActivity : AppCompatActivity() {
         binding.mosaicButton.setOnClickListener { showMosaicDialog() }
         binding.filterButton.setOnClickListener { showFilterDialog() }
         binding.settingsButton.setOnClickListener { showSettings() }
+        binding.musicButton.setOnClickListener { showMusicSheet() }
+        MusicLibrary.loadCachedIndex(this)
+        bgExecutor.execute {
+            MusicLibrary.refreshIndex(this)
+            // Standardmusik vorab laden, damit die erste Aufnahme nicht wartet
+            if (prefs.getBoolean("music_auto", false)) MusicLibrary.track(prefs.getString("music_track", null))?.let { MusicLibrary.download(this, it) }
+        }
         installPressFeedback(binding.root)
         pro.connect()
         refreshProMarks()
@@ -386,6 +404,7 @@ class MainActivity : AppCompatActivity() {
             setToolActive(binding.previewSoundButton, previewSoundOn)
             overlayStore.videoOverlay()?.let { o -> overlayPlayer?.volume = previewVolume(o) }
             tileVideos().forEach { v -> tilePlayers[v.id]?.volume = previewVolume(v) }
+            musicLoop?.let { m -> musicPlayer?.volume = musicPreviewVolume(m) }
             Toast.makeText(this, if (previewSoundOn) R.string.preview_sound_on else R.string.preview_sound_off,
                 Toast.LENGTH_LONG).show()
         }
@@ -571,6 +590,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, R.string.limit_reached, Toast.LENGTH_LONG).show(); return
             }
             checkFreeSpace()
+            if (segments.isEmpty()) ensureDefaultMusic()
         }
 
         activeRecording?.let {
@@ -591,6 +611,7 @@ class MainActivity : AppCompatActivity() {
                 is VideoRecordEvent.Start -> {
                     liveDurationMs = 0
                     overlayStore.videoOverlay()?.let { o -> if (o.playing) overlayPlayer?.let { resumeAt(it, o.sourcePositionAt(currentTotalMs())) } }
+                    musicLoop?.let { m -> if (m.playing) musicPlayer?.let { resumeAt(it, m.sourcePositionAt(currentTotalMs())) } }
                     setTileVideosPlaying(true)
                     refreshUi()
                 }
@@ -628,6 +649,7 @@ class MainActivity : AppCompatActivity() {
         val hitSizeLimit = event.error == VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED
         activeRecording = null
         overlayPlayer?.pause()
+        musicPlayer?.pause()
         setTileVideosPlaying(false)
         main.post { persistSession() }
         val durationMs = event.recordingStats.recordedDurationNanos / 1_000_000
@@ -1081,6 +1103,24 @@ class MainActivity : AppCompatActivity() {
         }
         sec.switch(getString(R.string.preview_sound), previewSoundOn) { on -> if (on != previewSoundOn) binding.previewSoundButton.performClick() }
         val zones = resources.getStringArray(R.array.safe_zones)
+        // Hintergrundmusik: Standard für jede neue Aufnahme
+        sec.section(getString(R.string.settings_music))
+        sec.switch(getString(R.string.music_auto), prefs.getBoolean("music_auto", false), sub = getString(R.string.music_auto_hint)) { on ->
+            prefs.edit().putBoolean("music_auto", on).apply()
+            if (on) MusicLibrary.track(prefs.getString("music_track", null))?.let { t -> bgExecutor.execute { MusicLibrary.download(this, t) } }
+        }
+        val lib = MusicLibrary.tracks
+        if (lib.isEmpty()) sec.note(getString(if (MusicLibrary.lastError != null) R.string.music_library_error else R.string.music_library_loading))
+        else {
+            val names = lib.map { it.title }
+            val lockedIdx = if (isPro) emptySet() else lib.mapIndexedNotNull { i, t -> if (t.free) null else i }.toSet()
+            sec.choice(getString(R.string.music_default_track), names, lib.indexOfFirst { it.id == prefs.getString("music_track", null) }.coerceAtLeast(0),
+                locked = lockedIdx, onLocked = { showProSheet() }) { pos ->
+                prefs.edit().putString("music_track", lib[pos].id).apply()
+                bgExecutor.execute { MusicLibrary.download(this, lib[pos]) }
+            }
+        }
+        sec.slider(getString(R.string.music_volume), prefs.getInt("music_volume", 25), max = 200, onChange = {}, onRelease = { v -> prefs.edit().putInt("music_volume", v).apply() })
         sec.choice(getString(R.string.settings_safe_zone), zones.toList(), prefs.getInt("safe_zone", 0), sub = getString(R.string.safe_zone_hint),
             locked = if (isPro) emptySet() else setOf(1, 2, 3), onLocked = { showProSheet() }) { pos ->
             prefs.edit().putInt("safe_zone", pos).apply()
@@ -1799,6 +1839,109 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
     }
 
     /** Kachel-Modus: Hintergrundvideo und Mikrofon in einem Dialog, klar beschriftet. */
+    // ---------------------------------------------------------------- Hintergrundmusik
+
+    /** Mithör-Lautstärke der Musik: nur mit eingeschaltetem Vorschau-Ton (Kopfhörer), sonst nähme das Mikrofon den Lautsprecher auf. */
+    private fun musicPreviewVolume(m: MusicLoop): Float =
+        if (previewSoundOn && m.playing) Loudness.gain(m.volume).coerceIn(0f, 1f) else 0f
+
+    /**
+     * Musik setzen oder entfernen. [record]: läuft die Aufnahme schon, bleibt die bisherige Musik als
+     * Historienspur (bis jetzt) erhalten und die neue beginnt ab jetzt – wie beim Tausch eines Video-Overlays.
+     */
+    private fun setMusic(loop: MusicLoop?, record: Boolean = true) {
+        val now = currentTotalMs()
+        musicLoop?.let { old ->
+            if (record && now > old.startOffsetMs && old.soundOn)
+                audioHistory.add(AudioTrackEntry(old.file, old.startOffsetMs, now, old.volume, old.durationMs, old.rendererTimeline()))
+        }
+        musicPlayer?.release(); musicPlayer = null
+        musicLoop = loop
+        if (loop != null) {
+            if (record) loop.startOffsetMs = now
+            val p = newLeanPlayer()
+            watchErrors(p, getString(R.string.music_title))
+            p.setMediaItem(MediaItem.fromUri(Uri.fromFile(loop.file)))
+            p.repeatMode = Player.REPEAT_MODE_ALL
+            p.volume = musicPreviewVolume(loop)
+            p.addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_READY && loop.durationMs <= 0) loop.durationMs = p.duration.coerceAtLeast(0)
+                }
+            })
+            p.prepare()
+            if (activeRecording != null && loop.playing) p.play()
+            musicPlayer = p
+        }
+        updateMusicButton()
+        persistSession()
+    }
+
+    /** Neue Aufnahme: voreingestellte Musik automatisch anlegen (Einstellungen → Hintergrundmusik). */
+    private fun ensureDefaultMusic() {
+        if (musicLoop != null || !prefs.getBoolean("music_auto", false)) return
+        val t = MusicLibrary.track(prefs.getString("music_track", null)) ?: return
+        if (!t.free && !isPro) return
+        if (!MusicLibrary.isCached(this, t)) { Toast.makeText(this, R.string.music_not_ready, Toast.LENGTH_SHORT).show(); bgExecutor.execute { MusicLibrary.download(this, t) }; return }
+        setMusic(MusicLoop(t.id, t.title, MusicLibrary.file(this, t), t.durationMs, 0L, prefs.getInt("music_volume", 25) / 100f), record = false)
+        if (!previewSoundOn) Toast.makeText(this, R.string.music_monitor_hint, Toast.LENGTH_LONG).show()
+    }
+
+    private fun updateMusicButton() {
+        val on = musicLoop?.soundOn == true
+        setToolActive(binding.musicButton, on)
+        binding.musicButton.contentDescription = getString(R.string.tool_music)
+    }
+
+    /** Musik-Blatt: Titel aus der Bibliothek (3 frei, Rest Pro), Lautstärke (live gilt ab jetzt), Aus. */
+    private fun showMusicSheet() {
+        val sec = Sections(this)
+        val lib = MusicLibrary.tracks
+        val current = musicLoop
+        sec.section(getString(R.string.music_title))
+        if (lib.isEmpty()) {
+            sec.note(getString(if (MusicLibrary.lastError != null) R.string.music_library_error else R.string.music_library_loading))
+            bgExecutor.execute { if (MusicLibrary.refreshIndex(this)) main.post { showMusicSheet() } }
+        }
+        val names = listOf(getString(R.string.music_none)) + lib.map { it.title }
+        val lockedIdx = if (isPro) emptySet() else lib.mapIndexedNotNull { i, t -> if (t.free) null else i + 1 }.toSet()
+        val selected = if (current == null) 0 else (lib.indexOfFirst { it.id == current.trackId } + 1).coerceAtLeast(0)
+        var dialog: com.google.android.material.bottomsheet.BottomSheetDialog? = null
+        sec.choice(getString(R.string.music_track), names, selected, locked = lockedIdx, onLocked = { showProSheet() }) { pos ->
+            if (pos == 0) { setMusic(null); dialog?.dismiss(); return@choice }
+            val t = lib[pos - 1]
+            if (current?.trackId == t.id) return@choice
+            val vol = current?.volume ?: (prefs.getInt("music_volume", 25) / 100f)
+            fun apply() {
+                setMusic(MusicLoop(t.id, t.title, MusicLibrary.file(this, t), t.durationMs, currentTotalMs(), vol))
+                if (!previewSoundOn) Toast.makeText(this, R.string.music_monitor_hint, Toast.LENGTH_LONG).show()
+                dialog?.dismiss(); showMusicSheet()
+            }
+            if (MusicLibrary.isCached(this, t)) apply() else {
+                val wait = MaterialAlertDialogBuilder(this).setTitle(R.string.music_title).setMessage(getString(R.string.music_downloading, 0)).setCancelable(false).show()
+                bgExecutor.execute {
+                    val ok = MusicLibrary.download(this, t) { p -> main.post { wait.setMessage(getString(R.string.music_downloading, p)) } }
+                    main.post { wait.dismiss(); if (ok) apply() else Toast.makeText(this, R.string.music_library_error, Toast.LENGTH_LONG).show() }
+                }
+            }
+        }
+        if (current != null) {
+            sec.slider(getString(R.string.music_volume), (current.volume * 100).toInt(), max = 200, onChange = { v ->
+                current.volume = v / 100f
+                if (activeRecording != null) current.addEvent(currentTotalMs(), current.volume, current.playing)
+                else if (current.events.isNotEmpty()) {
+                    val end = currentTotalMs()
+                    if (current.events.last().atMs >= end) current.events[current.events.lastIndex] = current.events.last().copy(gain = current.volume)
+                    else current.addEvent(end, current.volume, current.playing)
+                }
+                musicPlayer?.volume = musicPreviewVolume(current)
+            }, onRelease = { updateMusicButton(); persistSession() })
+            sec.note(getString(if (activeRecording != null) R.string.music_live_hint else R.string.music_later_hint))
+        }
+        sec.switch(getString(R.string.preview_sound), previewSoundOn, sub = getString(R.string.music_monitor_hint)) { on -> if (on != previewSoundOn) binding.previewSoundButton.performClick() }
+        dialog = Sheet(this).setTitle(R.string.music_title).setSections(sec).show()
+    }
+
     private fun showTileVolumeDialog(bg: VideoOverlay) {
         val pad = (16 * resources.displayMetrics.density).toInt()
         fun section(title: String, initial: Int, onChange: (Int) -> Unit): List<android.view.View> {
@@ -2674,6 +2817,13 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 v.events.clear(); v.events.addAll(ev); if (wholeVideo) v.volume = g
             }
         }
+        // Hintergrundmusik
+        musicLoop?.let { m ->
+            row(getString(R.string.sound_track_music, m.title), (gainAt(m.timeline(), segStart, m.volume) * 100).toInt()) { g ->
+                val ev = applyGainRange(m.timeline(), rangeFrom(), rangeTo(), g)
+                m.events.clear(); m.events.addAll(ev); if (wholeVideo) m.volume = g
+            }
+        }
         // Historie (entfernte Videos)
         audioHistory.forEachIndexed { i, e ->
             if (e.startOffsetMs >= total) return@forEachIndexed
@@ -3220,6 +3370,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             }) else null
             val root = org.json.JSONObject()
                 .put("segments", segs).put("overlays", ovs).put("audioTracks", tracks)
+                .put("music", musicLoop?.toJson() ?: org.json.JSONObject.NULL)
                 .put("colorFilter", compositor.colorFilter)
                 .put("mosaic", mosaicJson ?: org.json.JSONObject.NULL)
                 .put("captions", de.codinix.videoeditor.whisper.Caption.listToJson(captions))
@@ -3309,9 +3460,11 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 reviewTexts.toList(),
                 segments.map { it.micGain },
                 auto,
-                segments.map { DraftStore.Trim(it.inMs, it.srcDurationMs) }
+                segments.map { DraftStore.Trim(it.inMs, it.srcDurationMs) },
+                musicLoop?.toJson()
             )
             captions.clear(); reviewTexts.clear()
+            setMusic(null, record = false)
             resetMosaic()
             segments.clear()
             audioHistory.clear()
@@ -3476,6 +3629,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             overlayStore.videoOverlay()?.let { attachVideoOverlay(it) }
             applyGreenscreenState()
             updateOverlayButtons(null)
+            setMusic(MusicLoop.fromJson(loaded.music), record = false)
 
             // Kameraeinstellungen wiederherstellen, damit neue Segmente zu den alten passen
             lensFacing = loaded.lensFacing
@@ -3555,6 +3709,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         player?.pause()
         reviewOverlayPlayer?.pause()
         overlayPlayer?.pause()
+        musicPlayer?.pause()
         tilePlayers.values.forEach { it.pause() }
     }
 
@@ -3569,6 +3724,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             tilePlayers.values.forEach { if (it.playbackState == Player.STATE_IDLE) it.prepare() }
             overlayStore.videoOverlay()?.let { o -> overlayPlayer?.seekTo(o.sourcePositionAt(currentTotalMs())) }
             syncTilePlayers()
+            musicLoop?.let { m -> musicPlayer?.let { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.seekTo(m.sourcePositionAt(currentTotalMs())) } }
         }
         if (inReview) { player?.play(); binding.review.playIcon.visibility = android.view.View.GONE }
     }
@@ -3580,6 +3736,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         reviewOverlayPlayer?.release(); reviewOverlayPlayer = null
         exporter?.release()
         overlayPlayer?.release(); overlayPlayer = null
+        musicPlayer?.release(); musicPlayer = null
         tilePlayers.values.forEach { it.release() }; tilePlayers.clear()
         pro.release()
         compositor.release()
