@@ -9,15 +9,14 @@ import androidx.media3.effect.OverlaySettings
 /**
  * Brennt die Untertitel beim Export ein: eng zugeschnittener Block als Bitmap, positioniert
  * über OverlaySettings (Anker in NDC), Skalierung für Pop-Animationen. Bitmaps werden je
- * Zustand gecacht. [offsetUs] verschiebt die Zeitachse für das jeweilige Segment.
+ * Zustand gecacht. Media3 übergibt bereits die Zeit im Gesamtvideo (nicht je Segment) – keinen Versatz addieren.
  */
 @OptIn(UnstableApi::class)
 class CaptionOverlay(
     private val captions: List<Caption>,
     private val settings: CaptionSettings,
     private val frameW: Int,
-    private val frameH: Int,
-    private val offsetUs: Long
+    private val frameH: Int
 ) : BitmapOverlay() {
 
     private val empty: Bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
@@ -29,7 +28,7 @@ class CaptionOverlay(
     private val anchorY = 1f - 2f * settings.cyFrac
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
-        val ms = (presentationTimeUs + offsetUs) / 1000
+        val ms = presentationTimeUs / 1000
         val idx = captions.indexOfFirst { ms >= it.startMs && ms < it.endMs }
         if (idx < 0) { lastKey = -1; last = empty; lastPop = 1f; return empty }
         val c = captions[idx]

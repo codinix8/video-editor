@@ -66,10 +66,11 @@ class ExportTimingTest {
 
     @Test fun captionsFollowTheWholeTimeline() {
         fun cap(from: Long, to: Long) = Caption(from, to, "HELLO", listOf(Word(from, to, "HELLO")))
-        val uri = export { captions = listOf(cap(500, 1500), cap(2500, 3500), cap(4500, 5500)) }
-        val seen = visibleAt(uri, 200, 1000, 2100, 3000, 4100, 5000)
-        Log.i("DeviceTest", "captions seen=$seen expected=010101")
-        assertEquals("010101", seen)
+        val uri = export { captions = listOf(cap(500, 1500), cap(2200, 2800), cap(4500, 5500)) }
+        val seen = visibleAt(uri, 200, 1000, 2500, 3000, 4100, 5000)
+        Log.i("DeviceTest", "captions seen=$seen expected=011001")
+        // a doubled segment offset would show the third caption at 3000 and nothing at 2500 and 5000
+        assertEquals("011001", seen)
     }
 
     @Test fun overlayBeforeInsertionEndsAtItsTime() {

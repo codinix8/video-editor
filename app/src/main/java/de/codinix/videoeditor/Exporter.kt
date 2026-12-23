@@ -206,18 +206,16 @@ class Exporter(private val context: Context) {
         val outH = targetHeight?.takeIf { it < visH } ?: visH
         val outW = if (visH > 0) (visW.toLong() * outH / visH).toInt() else visW
 
-        var offsetUs = 0L
         val items = segments.mapIndexed { i, f ->
             val effects = ArrayList<androidx.media3.common.Effect>(videoEffects)
             if (postOverlays.isNotEmpty() && outW > 0) {
-                val list = postOverlays.map { de.codinix.videoeditor.whisper.PostOverlay(it, outW, offsetUs) as androidx.media3.effect.TextureOverlay }
+                val list = postOverlays.map { de.codinix.videoeditor.whisper.PostOverlay(it, outW) as androidx.media3.effect.TextureOverlay }
                 effects.add(androidx.media3.effect.OverlayEffect(com.google.common.collect.ImmutableList.copyOf(list)))
             }
             if (captions.isNotEmpty() && outW > 0 && outH > 0) {
-                val overlay = de.codinix.videoeditor.whisper.CaptionOverlay(captions, captionSettings, outW, outH, offsetUs)
+                val overlay = de.codinix.videoeditor.whisper.CaptionOverlay(captions, captionSettings, outW, outH)
                 effects.add(androidx.media3.effect.OverlayEffect(com.google.common.collect.ImmutableList.of<androidx.media3.effect.TextureOverlay>(overlay)))
             }
-            offsetUs += f.durationUs()
             EditedMediaItem.Builder(f.mediaItem())
                 .setEffects(Effects(micProcessorsFor(i), effects))
                 .build()
