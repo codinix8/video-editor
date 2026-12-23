@@ -2675,7 +2675,15 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             main.removeCallbacks(stopAtOut)
             buildPlayer(); refreshCaptionUi(); main.post(playbackTicker)
         }
-        Sheet(this).setTitle(getString(R.string.trim_segment_label, idx + 1)).setView(box)
+        // Löschen direkt aus dem Kürzen-Fenster (Owner 23.12.): roter Textknopf unter dem Filmstreifen
+        var trimDialog: android.app.Dialog? = null
+        box.addView(android.widget.TextView(this).apply {
+            text = getString(R.string.trim_delete_segment); textSize = 14f; setTextColor(0xFFFF3B4E.toInt())
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+            val padV = (12 * resources.displayMetrics.density).toInt(); setPadding(0, padV, 0, 0)
+            setOnClickListener { trimDialog?.dismiss(); restoreReview(); confirmDeleteSegment(idx) }
+        })
+        trimDialog = Sheet(this).setTitle(getString(R.string.trim_segment_label, idx + 1)).setView(box)
             .setPositiveButton(R.string.trim_apply) { _, _ ->
                 main.removeCallbacks(stopAtOut)
                 if (bar.inMs != seg.inMs || bar.outMs != seg.outMs) {

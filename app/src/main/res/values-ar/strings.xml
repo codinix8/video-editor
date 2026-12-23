@@ -344,4 +344,5 @@
     <string name="music_live_hint">تسري التغييرات من الآن في التسجيل.</string>
     <string name="music_later_hint">تسري على بقية التسجيل. للفيديو كله: الصوت في المراجعة.</string>
     <string name="sound_track_music">الموسيقى: %1$s</string>
+    <string name="trim_delete_segment">حذف هذا المقطع</string>
 </resources>

@@ -339,4 +339,5 @@
     <string name="music_live_hint">Änderungen gelten ab jetzt in der Aufnahme.</string>
     <string name="music_later_hint">Gilt für den Rest der Aufnahme. Für das ganze Video: Ton in der Review.</string>
     <string name="sound_track_music">Musik: %1$s</string>
+    <string name="trim_delete_segment">Dieses Segment löschen</string>
 </resources>

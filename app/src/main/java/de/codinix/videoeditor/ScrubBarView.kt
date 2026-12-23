@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import java.util.Locale
 
@@ -14,13 +15,46 @@ import java.util.Locale
  * Spulleiste der Review: Segmente als Blöcke, Abspielkopf, Zeitangaben. Ziehen spult,
  * Tippen auf ein Segment springt an dessen Anfang. Beim Halten ohne Bewegung wird das
  * Spulen feiner (Verhältnis Fingerweg → Zeit sinkt), um in langen Videos zu treffen.
+ * Zwei Finger zoomen die Leiste (bis 12×), damit kurze Segmente in langen Videos greifbar
+ * bleiben; der sichtbare Ausschnitt folgt dem Abspielkopf. Tippen setzt erst beim Loslassen,
+ * damit der Beginn einer Zoom-Geste nicht springt.
  */
 class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
 
     var segmentsMs: List<Long> = emptyList()
-        set(v) { field = v; invalidate() }
+        set(v) { field = v; clampView(); invalidate() }
     var positionMs: Long = 0
-        set(v) { if (!scrubbing) { field = v; invalidate() } }
+        set(v) { if (!scrubbing) { field = v; ensureVisible(v); invalidate() } }
+
+    /** Zoomfaktor (1 = ganzes Video sichtbar) und Beginn des sichtbaren Ausschnitts. */
+    private var zoom = 1f
+    private var viewStartMs = 0L
+    private val visibleMs: Long get() = (total / zoom).toLong().coerceAtLeast(1000L)
+    private fun msToX(ms: Long): Float = (ms - viewStartMs).toFloat() / visibleMs * width
+    private fun xToMs(x: Float): Long = viewStartMs + (x / width * visibleMs).toLong()
+    private fun clampView() { viewStartMs = viewStartMs.coerceIn(0L, (total - visibleMs).coerceAtLeast(0L)) }
+    private fun ensureVisible(ms: Long) {
+        if (zoom <= 1f) { viewStartMs = 0; return }
+        val margin = visibleMs / 10
+        if (ms < viewStartMs + margin || ms > viewStartMs + visibleMs - margin) viewStartMs = ms - visibleMs / 2
+        clampView()
+    }
+    private var scaling = false
+    private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(d: ScaleGestureDetector): Boolean {
+            scaling = true; longPressPending = false; removeCallbacks(longPress); dragging = -1
+            if (scrubbing) { scrubbing = false; onScrubEnd?.invoke(positionMs) }
+            return true
+        }
+        override fun onScale(d: ScaleGestureDetector): Boolean {
+            val focusMs = xToMs(d.focusX)
+            zoom = (zoom * d.scaleFactor).coerceIn(1f, 12f)
+            if (zoom < 1.05f) zoom = 1f
+            viewStartMs = focusMs - (d.focusX / width * visibleMs).toLong()
+            clampView(); invalidate(); return true
+        }
+        override fun onScaleEnd(d: ScaleGestureDetector) { scaling = false }
+    })
 
     /** Während des Ziehens: neue Position (ms). */
     var onScrub: ((Long) -> Unit)? = null
@@ -48,18 +82,17 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
     private val trashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF3B4E.toInt() }
 
     private fun segmentAt(x: Float): Int {
-        var acc = 0f
-        segmentsMs.forEachIndexed { i, ms -> val len = ms.toFloat() / total * width; if (x >= acc && x < acc + len) return i; acc += len }
+        var acc = 0L
+        segmentsMs.forEachIndexed { i, ms -> val x0 = msToX(acc); val x1 = msToX(acc + ms); if (x >= x0 && x < x1) return i; acc += ms }
         return -1
     }
 
     /** Einfügeposition (0..n) für die aktuelle Zieh-X. */
     private fun insertIndexAt(x: Float): Int {
-        var acc = 0f
+        var acc = 0L
         segmentsMs.forEachIndexed { i, ms ->
-            val len = ms.toFloat() / total * width
-            if (x < acc + len / 2) return i
-            acc += len
+            if (x < msToX(acc + ms / 2)) return i
+            acc += ms
         }
         return segmentsMs.size
     }
@@ -100,22 +133,23 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
         canvas.drawRoundRect(rect, r, r, trackPaint)
 
         val gap = 3f * resources.displayMetrics.density
-        var x = 0f
+        var acc = 0L
+        canvas.save(); canvas.clipRect(0f, barTop - 8f, w, barBottom + 8f)
         segmentsMs.forEach { ms ->
-            val len = ms.toFloat() / total * w
-            rect.set(x, barTop, (x + len - gap).coerceAtLeast(x + 1f), barBottom)
+            val x0 = msToX(acc); val x1 = msToX(acc + ms)
+            rect.set(x0, barTop, (x1 - gap).coerceAtLeast(x0 + 1f), barBottom)
             canvas.drawRoundRect(rect, r, r, segPaint)
-            x += len
+            acc += ms
         }
         // Abgespielter Anteil
-        val px = (pos.toFloat() / total * w).coerceIn(0f, w)
-        canvas.save(); canvas.clipRect(0f, barTop, px, barBottom)
-        x = 0f
+        val px = msToX(pos).coerceIn(0f, w)
+        canvas.clipRect(0f, barTop, px, barBottom)
+        acc = 0L
         segmentsMs.forEach { ms ->
-            val len = ms.toFloat() / total * w
-            rect.set(x, barTop, (x + len - gap).coerceAtLeast(x + 1f), barBottom)
+            val x0 = msToX(acc); val x1 = msToX(acc + ms)
+            rect.set(x0, barTop, (x1 - gap).coerceAtLeast(x0 + 1f), barBottom)
             canvas.drawRoundRect(rect, r, r, playedPaint)
-            x += len
+            acc += ms
         }
         canvas.restore()
         // Abspielkopf
@@ -130,6 +164,9 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
         if (scrubbing && fine < 1f) {
             val hint = context.getString(R.string.fine_scrub)
             canvas.drawText(hint, (w - textPaint.measureText(hint)) / 2, y, textPaint)
+        } else if (zoom > 1f) {
+            val hint = String.format(Locale.ROOT, "%.1f×", zoom)
+            canvas.drawText(hint, (w - textPaint.measureText(hint)) / 2, y, textPaint)
         }
     }
 
@@ -137,18 +174,21 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
         val w = width.toFloat()
         val r = (barBottom - barTop) / 2
         val gap = 3f * dp
-        val dragLen = segmentsMs[dragging].toFloat() / total * w
+        val dragMs = segmentsMs[dragging]
+        val dragLen = dragMs.toFloat() / visibleMs * w
         val insert = insertIndexAt(dragX)
-        var x = 0f
+        var acc = 0L
         var placed = false
+        canvas.save(); canvas.clipRect(0f, barTop - 8f, w, barBottom + 8f)
         segmentsMs.forEachIndexed { i, ms ->
             if (i == dragging) return@forEachIndexed
-            if (!placed && i >= insert) { x += dragLen; placed = true }   // Lücke für das angehobene Segment
-            val len = ms.toFloat() / total * w
-            rect.set(x, barTop, (x + len - gap).coerceAtLeast(x + 1f), barBottom)
+            if (!placed && i >= insert) { acc += dragMs; placed = true }   // Lücke für das angehobene Segment
+            val x0 = msToX(acc); val x1 = msToX(acc + ms)
+            rect.set(x0, barTop, (x1 - gap).coerceAtLeast(x0 + 1f), barBottom)
             canvas.drawRoundRect(rect, r, r, segPaint)
-            x += len
+            acc += ms
         }
+        canvas.restore()
         // Papierkorb oben mit Abstand zur Leiste
         val over = inTrash
         canvas.drawCircle(trashCx, trashCy, trashR * (if (over) 1.2f else 1f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (over) 0xFFFF3B4E.toInt() else 0x99000000.toInt() })
@@ -180,30 +220,52 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
         return String.format(Locale.GERMANY, "%d:%02d.%d", s / 60, s % 60, (ms % 1000) / 100)
     }
 
+    /** Tippen springt erst beim Loslassen (oder bei der ersten Bewegung), nicht schon beim Aufsetzen. */
+    private var scrubApplied = false
+    /** Nach einer Zoom-Geste bleibt der letzte Finger wirkungslos, bis er abgehoben wird. */
+    private var ignoreUntilUp = false
+    private fun beginScrub() {
+        if (scrubApplied) return
+        scrubApplied = true; scrubbing = true
+        onScrubStart?.invoke(); onScrub?.invoke(scrubPos)
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.pointerCount > 1 || scaling) {
+            scaleDetector.onTouchEvent(e)
+            ignoreUntilUp = true
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { scaling = false; ignoreUntilUp = false }
+            return true
+        }
+        if (ignoreUntilUp) {
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) ignoreUntilUp = false
+            return true
+        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (e.y < barTop - 16f * dp) return false   // oberer Bereich gehört dem Video (Play/Pause)
+                scaleDetector.onTouchEvent(e)
                 downX = e.x; downY = e.y; dragging = -1
                 if (segmentsMs.size >= 1) { longPressPending = true; postDelayed(longPress, 450) }
-                scrubbing = true; fine = 1f; lastX = e.x; lastMoveAt = System.currentTimeMillis()
-                scrubPos = (e.x / width * total).toLong().coerceIn(0, total - 1)
-                onScrubStart?.invoke(); onScrub?.invoke(scrubPos); invalidate()
+                scrubApplied = false; scrubbing = false; fine = 1f; lastX = e.x; lastMoveAt = System.currentTimeMillis()
+                scrubPos = xToMs(e.x).coerceIn(0, total - 1)
+                invalidate()
                 parent?.requestDisallowInterceptTouchEvent(true)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (dragging >= 0) { dragX = e.x; dragY = e.y; invalidate(); return true }
-                if (longPressPending && (kotlin.math.abs(e.x - downX) > 12f || kotlin.math.abs(e.y - downY) > 12f)) {
-                    longPressPending = false; removeCallbacks(longPress)
-                }
+                val moved = kotlin.math.abs(e.x - downX) > 12f || kotlin.math.abs(e.y - downY) > 12f
+                if (longPressPending && moved) { longPressPending = false; removeCallbacks(longPress) }
+                if (!scrubApplied) { if (!moved) return true; beginScrub() }
                 val now = System.currentTimeMillis()
                 // Lange still gehalten → feiner
                 if (now - lastMoveAt > 600 && fine > 0.2f) fine = if (fine > 0.5f) 0.35f else 0.15f
                 val dx = e.x - lastX
                 if (dx != 0f) {
-                    scrubPos = (scrubPos + (dx / width * total * fine).toLong()).coerceIn(0, total - 1)
+                    scrubPos = (scrubPos + (dx / width * visibleMs * fine).toLong()).coerceIn(0, total - 1)
                     lastX = e.x; lastMoveAt = now
+                    if (zoom > 1f) { val m = visibleMs / 10; if (scrubPos < viewStartMs + m || scrubPos > viewStartMs + visibleMs - m) { viewStartMs = scrubPos - visibleMs / 2; clampView() } }
                     onScrub?.invoke(scrubPos); invalidate()
                 }
                 return true
@@ -219,6 +281,10 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
                     }
                     invalidate()
                     return true
+                }
+                if (!scrubApplied) {
+                    if (e.actionMasked != MotionEvent.ACTION_UP) { invalidate(); return true }
+                    beginScrub()   // Tippen: jetzt springen
                 }
                 scrubbing = false
                 positionMs = scrubPos

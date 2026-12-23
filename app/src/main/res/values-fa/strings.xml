@@ -339,4 +339,5 @@
     <string name="music_live_hint">تغییرات از همین لحظه در ضبط اعمال می‌شود.</string>
     <string name="music_later_hint">برای ادامهٔ ضبط اعمال می‌شود. برای کل ویدیو: صدا در بازبینی.</string>
     <string name="sound_track_music">موسیقی: %1$s</string>
+    <string name="trim_delete_segment">حذف این بخش</string>
 </resources>

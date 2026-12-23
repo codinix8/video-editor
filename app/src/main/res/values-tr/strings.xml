@@ -339,4 +339,5 @@
     <string name="music_live_hint">Değişiklikler kayıtta şu andan itibaren geçerli.</string>
     <string name="music_later_hint">Kaydın kalanı için geçerli. Tüm video için: İncelemede Ses.</string>
     <string name="sound_track_music">Müzik: %1$s</string>
+    <string name="trim_delete_segment">Bu bölümü sil</string>
 </resources>
