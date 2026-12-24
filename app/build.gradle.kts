@@ -4,6 +4,8 @@ plugins {
 }
 
 android {
+    // android.util.Log in plain unit tests: do nothing instead of throwing
+    testOptions { unitTests.isReturnDefaultValues = true }
     namespace = "de.codinix.videoeditor"
     compileSdk = 36
     ndkVersion = "27.2.12479018"
