@@ -15,6 +15,7 @@ android {
         versionCode = 91
         versionName = "1.3.2"
         ndk { abiFilters += listOf("arm64-v8a") }
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -43,6 +44,9 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            // Own package and name: the test app installs next to the Play Store version, which keeps Pro and drafts.
+            applicationIdSuffix = ".test"
+            manifestPlaceholders["appLabel"] = "BabaCut Test"
             signingConfig = signingConfigs.getByName("fixed")
         }
         release {
