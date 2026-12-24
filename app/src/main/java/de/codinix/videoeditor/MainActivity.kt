@@ -77,12 +77,20 @@ class MainActivity : AppCompatActivity() {
      * [inMs] der Startversatz in der Datei, [srcDurationMs] die Dateilänge. Zuschnitt ist nicht zerstörend.
      */
     private data class Segment(val file: File, var durationMs: Long, var micGain: Float = 1f,
-                               var inMs: Long = 0L, var srcDurationMs: Long = durationMs) {
+                               var inMs: Long = 0L, var srcDurationMs: Long = durationMs,
+                               /** Name der Vorlage, aus der das Segment stammt; [autoPos] ihre automatische Position (0 = von Hand). */
+                               val template: String? = null, var autoPos: Int = 0) {
         val trimmed get() = inMs > 0 || durationMs < srcDurationMs - 50
         val outMs get() = inMs + durationMs
         fun clip() = Exporter.Clip(file, inMs, durationMs)
     }
     private val segments = mutableListOf<Segment>()
+    private val templates by lazy { TemplateStore(this) }
+    /** Platz, für den gerade eine Vorlage aufgenommen wird, sonst -1. */
+    private var templateSlot = -1
+    /** Automatische Vorlagen wurden in dieses Projekt schon eingefügt (gelöschte kommen nicht wieder). */
+    private var templatesApplied = false
+    private val maxTotalMs: Long get() = if (templateSlot >= 0) TemplateStore.MAX_MS else MAX_TOTAL_MS
     private var liveDurationMs = 0L
     private var deleteArmed = false
 
@@ -157,7 +165,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isFileReferenced(f: File): Boolean =
-        audioHistory.any { it.file == f } || (overlayStore.videoOverlay()?.file == f) || tileVideos().any { it.file == f }
+        MusicLibrary.isLibraryFile(this, f) || undoState?.history?.any { it.file == f } == true || audioHistory.any { it.file == f } || (overlayStore.videoOverlay()?.file == f) || tileVideos().any { it.file == f }
 
     // ---- Freistellung ----
     private val greenscreenActive: Boolean get() = overlayStore.videoOverlay()?.isBackground == true
@@ -261,7 +269,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val segmentDir by lazy { File(cacheDir, "segments").apply { mkdirs() } }
+    /**
+     * Arbeitsdateien des offenen Projekts (Segmente, Overlay-Videos, Sitzung). Bewusst nicht im cacheDir:
+     * den darf Android jederzeit leeren – auch während einer langen Aufnahme.
+     */
+    private val workDir by lazy { File(filesDir, "work").apply { mkdirs() } }
+    private val segmentDir by lazy { File(workDir, "segments").apply { mkdirs() } }
 
     private val requiredPermissions = buildList {
         add(Manifest.permission.CAMERA)
@@ -292,6 +305,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Aus dem Installer oder Store geöffnet und danach über das App-Symbol: Android legt sonst eine zweite
+        // Instanz obenauf, deren Start-Aufräumen dem laufenden Projekt die Segmente wegnimmt.
+        if (!isTaskRoot && intent?.action == android.content.Intent.ACTION_MAIN && intent.hasCategory(android.content.Intent.CATEGORY_LAUNCHER)) {
+            finish(); return
+        }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         // Android 15+ zeichnet unter Statusleiste, Kameraausschnitt und Navigationsleiste: Bedienelemente freihalten.
@@ -311,7 +329,7 @@ class MainActivity : AppCompatActivity() {
         prefetchCaptionModel()
         captionSettings = loadDefaultCaptionSettings()
         prefs.getString("default_quality", null)?.let { q -> preferredQuality = QUALITY_ORDER.firstOrNull { label(it) == q } }
-        cacheDir.listFiles()?.filter { it.name.startsWith("overlay_video_") || it.name.startsWith("export_") }
+        cacheDir.listFiles()?.filter { f -> f.isFile && listOf("overlay_video_", "tile_", "export_").any { f.name.startsWith(it) } }
             ?.forEach { it.delete() }
 
         compositor = CompositorProcessor(overlayStore)
@@ -344,7 +362,10 @@ class MainActivity : AppCompatActivity() {
         binding.mosaicButton.setOnClickListener { showMosaicDialog() }
         binding.filterButton.setOnClickListener { showFilterDialog() }
         binding.settingsButton.setOnClickListener { showSettings() }
-        binding.musicButton.setOnClickListener { showMusicSheet() }
+        binding.musicButton.setOnClickListener {
+            if (templateSlot >= 0) Toast.makeText(this, R.string.template_no_music, Toast.LENGTH_LONG).show() else showMusicSheet()
+        }
+        binding.statusText.setOnClickListener { if (templateSlot >= 0 && activeRecording == null) leaveTemplateMode() }
         MusicLibrary.loadCachedIndex(this)
         bgExecutor.execute {
             MusicLibrary.refreshIndex(this)
@@ -431,10 +452,13 @@ class MainActivity : AppCompatActivity() {
         binding.deleteButton.setOnClickListener { onDeletePressed() }
         binding.finishButton.setOnClickListener { onFinishPressed() }
         binding.review.backButton.setOnClickListener { exitReview() }
-        binding.review.reviewSaveButton.setOnClickListener { showExportDialog() }
+        binding.review.reviewSaveButton.setOnClickListener { if (templateSlot >= 0) saveTemplate() else showExportDialog() }
+        binding.review.reviewTemplatesButton.setOnClickListener { if (requirePro()) showInsertTemplate() }
         binding.review.reviewDeleteButton.setOnClickListener { onDeletePressed() }
         binding.review.saveDraftButton.setOnClickListener { saveDraft() }
-        binding.review.captionsButton.setOnClickListener { showCaptionsDialog() }
+        binding.review.captionsButton.setOnClickListener {
+            if (templateSlot >= 0) Toast.makeText(this, R.string.template_no_captions, Toast.LENGTH_LONG).show() else showCaptionsDialog()
+        }
         binding.review.captionsEditButton.setOnClickListener { showCaptionEditor(-1) }
         binding.review.reviewTextButton.setOnClickListener { showReviewTextDialog(null) }
         binding.review.reviewSoundButton.setOnClickListener { showReviewSoundDialog() }
@@ -462,6 +486,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (inReview) { exitReview(); return }
+                if (templateSlot >= 0) { if (activeRecording == null) leaveTemplateMode(); return }
                 if (segments.isEmpty() && activeRecording == null) {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
@@ -594,11 +619,11 @@ class MainActivity : AppCompatActivity() {
         val capture = videoCapture ?: return
         disarmDelete()
         if (activeRecording == null) {
-            if (currentTotalMs() >= MAX_TOTAL_MS) {
+            if (currentTotalMs() >= maxTotalMs) {
                 Toast.makeText(this, R.string.limit_reached, Toast.LENGTH_LONG).show(); return
             }
             checkFreeSpace()
-            if (segments.isEmpty()) ensureDefaultMusic()
+            if (segments.isEmpty()) { templatesApplied = false; if (templateSlot < 0) ensureDefaultMusic() }
         }
 
         activeRecording?.let {
@@ -625,7 +650,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 is VideoRecordEvent.Status -> {
                     liveDurationMs = event.recordingStats.recordedDurationNanos / 1_000_000
-                    if (currentTotalMs() >= MAX_TOTAL_MS) {
+                    if (currentTotalMs() >= maxTotalMs) {
                         // Limit erreicht: Aufnahme stoppt von selbst
                         activeRecording?.stop(); activeRecording = null
                         Toast.makeText(this, R.string.limit_reached, Toast.LENGTH_LONG).show()
@@ -643,7 +668,7 @@ class MainActivity : AppCompatActivity() {
             val stat = android.os.StatFs(cacheDir.absolutePath)
             val freeMb = stat.availableBytes / (1024 * 1024)
             val perMinMb = if (preferredQuality == Quality.UHD || (preferredQuality == null && supportedQualities.firstOrNull() == Quality.UHD)) 600 else 150
-            val remainingMin = ((MAX_TOTAL_MS - currentTotalMs()) / 60000.0).coerceAtLeast(0.5)
+            val remainingMin = ((maxTotalMs - currentTotalMs()) / 60000.0).coerceAtLeast(0.5)
             val neededMb = (perMinMb * remainingMin * 2).toLong()   // Aufnahme + Export
             var free = freeMb
             var dropped = 0
@@ -662,7 +687,10 @@ class MainActivity : AppCompatActivity() {
         main.post { persistSession() }
         val durationMs = event.recordingStats.recordedDurationNanos / 1_000_000
         // Auch bei manchen "Fehlern" (z.B. App in den Hintergrund) ist die Datei brauchbar.
-        val usable = file.exists() && file.length() > 0 && durationMs > 200
+        // Die Länge allein genügt nicht: bricht die Aufnahme ab, fehlt der Datei womöglich das Inhaltsverzeichnis.
+        val usable = file.length() > 0 && durationMs > 200 && VideoConcat.isPlayable(file)
+        if (!usable || event.hasError()) CrashLog.note(this, "finalize error=${event.error} cause=${event.cause} usable=$usable " +
+            "durationMs=$durationMs bytes=${file.length()} ${file.name}")
         if (usable) {
             segments.add(Segment(file, durationMs, micGain))
         } else {
@@ -693,13 +721,17 @@ class MainActivity : AppCompatActivity() {
                 binding.review.playIcon.visibility = android.view.View.GONE
             } else {
                 binding.statusText.text = getString(R.string.tap_again_delete)
+                binding.segmentBar.templates = templateIndices()
                 binding.segmentBar.update(segments.map { it.durationMs }, 0, true)
             }
             main.postDelayed(disarmRunnable, 3000)
         } else {
             main.removeCallbacks(disarmRunnable)
             deleteArmed = false
-            segments.removeAt(segments.lastIndex).file.delete()
+            // Offenes "Rückgängig" zuerst abschließen, sonst holt es das hier gelöschte Segment ohne Datei zurück
+            main.removeCallbacks(undoExpire); undoExpire.run()
+            if (segments.last().template != null) removeSegmentAt(segments.lastIndex)
+            else segments.removeAt(segments.lastIndex).file.delete()
             trimAudioHistory(currentTotalMs())
             trimCaptions(currentTotalMs())
             persistSession()
@@ -926,6 +958,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshProMarks() {
         markPro(binding.greenscreenButton)
         markPro(binding.tileVideoButton)
+        markPro(binding.review.reviewTemplatesButton)
         binding.review.captionsEditButton.alpha = 1f
     }
     private fun onProChanged() {
@@ -1065,6 +1098,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun isProFromPlay(): Boolean = getSharedPreferences("pro_prefs", MODE_PRIVATE).getLong("pro_valid_until", 0L) > System.currentTimeMillis()
 
+    private var settingsSheet: android.app.Dialog? = null
     private fun showSettings() {
         val sec = Sections(this)
 
@@ -1073,6 +1107,12 @@ class MainActivity : AppCompatActivity() {
         sec.button(getString(if (isPro) R.string.pro_active_title else R.string.pro_title_upsell),
             getString(if (isPro) R.string.pro_active_short else R.string.pro_upsell_short)) { showProSheet() }
         if (BuildConfig.DEBUG) sec.switch("Debug: Pro simulieren", Pro.isActive(this) && !isProFromPlay()) { on -> Pro.setDebugOverride(this, on) }
+
+        // Vorlagen
+        sec.section(getString(R.string.templates_title))
+        if (isPro) sec.button(getString(R.string.templates_title), getString(R.string.templates_count, templates.all().size, TemplateStore.SLOTS)) {
+            settingsSheet?.dismiss(); showTemplates()
+        } else sec.lockedRow(getString(R.string.templates_title), getString(R.string.templates_short)) { showProSheet() }
 
         // Sprache
         val langTags = listOf("", "en", "de", "tr", "es", "fr", "fa", "ar")
@@ -1163,7 +1203,7 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putBoolean("tips_shown", false).putBoolean("tip_headphones_shown", false).putInt("file_browser_hint_count", 0).apply(); showFirstRunTips()
         }
         sec.button(getString(R.string.settings_crash)) {
-            val rep = listOfNotNull(CrashLog.previous(this)?.let { CrashLog.localised(this, it) }, CrashLog.systemExits(this))
+            val rep = listOfNotNull(CrashLog.previous(this)?.let { CrashLog.localised(this, it) }, CrashLog.systemExits(this), CrashLog.notes(this))
                 .joinToString("\n\n––––––––\n\n").ifEmpty { null }
             if (rep == null) Toast.makeText(this, R.string.settings_no_crash, Toast.LENGTH_SHORT).show()
             else Sheet(this).setTitle(R.string.settings_crash)
@@ -1179,7 +1219,7 @@ class MainActivity : AppCompatActivity() {
         }
         sec.note(getString(R.string.settings_version, BuildConfig.VERSION_NAME))
 
-        Sheet(this).setTitle(R.string.settings).setTall(true, selfScrolling = false).setSections(sec).show()
+        settingsSheet = Sheet(this).setTitle(R.string.settings).setTall(true, selfScrolling = false).setSections(sec).show()
     }
 
     /** Open-Source-Lizenzen der verwendeten Bibliotheken. */
@@ -1460,12 +1500,12 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             .show()
         bgExecutor.execute {
             try {
-                val raw = File(cacheDir, "tile_${System.currentTimeMillis()}_raw.mp4")
+                val raw = File(workDir, "tile_${System.currentTimeMillis()}_raw.mp4")
                 contentResolver.openInputStream(uri)?.use { input -> raw.outputStream().use { input.copyTo(it) } }
                     ?: throw UserFacingException(R.string.err_video_unreadable)
                 main.post {
                     if (Downscaler.transcodeReason(raw) != null) {
-                        val dest = File(cacheDir, "tile_${System.currentTimeMillis()}.mp4")
+                        val dest = File(workDir, "tile_${System.currentTimeMillis()}.mp4")
                         dialog.setMessage(getString(R.string.tile_video_downscale, 0))
                         Downscaler.run(this, raw, dest, 1080,
                             onProgress = { p -> dialog.setMessage(getString(R.string.tile_video_downscale, p)) },
@@ -1682,7 +1722,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             Toast.makeText(this, if (asBackground) R.string.greenscreen_conflict else R.string.only_one_video, Toast.LENGTH_LONG).show(); return
         }
         Toast.makeText(this, R.string.video_copying, Toast.LENGTH_SHORT).show()
-        val raw = File(cacheDir, "overlay_video_${System.currentTimeMillis()}_raw.mp4")
+        val raw = File(workDir, "overlay_video_${System.currentTimeMillis()}_raw.mp4")
         bgExecutor.execute {
             try {
                 contentResolver.openInputStream(uri)?.use { input -> raw.outputStream().use { input.copyTo(it) } }
@@ -1691,7 +1731,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 main.post {
                     if (reason != null) {
                         // Nicht H.264/1080p/30fps/SDR: einmalig umwandeln, sonst kann der Decoder neben der Kamera streiken
-                        val dest = File(cacheDir, "overlay_video_${System.currentTimeMillis()}.mp4")
+                        val dest = File(workDir, "overlay_video_${System.currentTimeMillis()}.mp4")
                         val dialog: AlertDialog = MaterialAlertDialogBuilder(this).setTitle(R.string.add_video)
                             .setMessage(getString(R.string.video_transcode, reason, 0)).setCancelable(false).show()
                         Downscaler.run(this, raw, dest, 1080,
@@ -2498,6 +2538,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
     // ---------------------------------------------------------------- Segmente umordnen / löschen
 
     private fun reorderSegments(from: Int, to: Int) {
+        segments[from].autoPos = 0   // von Hand verschoben: bleibt, wo es ist
         val order = (0 until segments.size).toMutableList()
         val item = order.removeAt(from)
         val insertAt = if (to > from) to - 1 else to
@@ -2513,7 +2554,8 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         val history: List<AudioTrackEntry>,
         val overlayEvents: Pair<Long, List<VideoOverlay.Event>>?,
         val tileEvents: Map<Long, Pair<Long, List<VideoOverlay.Event>>>,
-        val removedFile: File?
+        val removedFile: File?,
+        val music: Pair<Long, List<VideoOverlay.Event>>? = null
     )
     private var undoState: UndoState? = null
     private val undoExpire = Runnable {
@@ -2532,10 +2574,12 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             segments.toList(), captions.toList(), audioHistory.toList(),
             overlayStore.videoOverlay()?.let { it.startOffsetMs to it.events.toList() },
             tileVideos().associate { it.id to (it.startOffsetMs to it.events.toList()) },
-            segments[idx].file
+            segments[idx].file.takeIf { segments[idx].template == null },
+            musicLoop?.let { it.startOffsetMs to it.events.toList() }
         )
-        val order = (0 until segments.size).filter { it != idx }
-        applySegmentOrder(order)
+        val hadCaptions = captions.isNotEmpty()
+        removeSegmentAt(idx)
+        rebuildReview(hadCaptions)
         binding.review.undoButton.visibility = android.view.View.VISIBLE
         binding.review.undoButton.setOnClickListener { undoDelete() }
         main.postDelayed(undoExpire, 15_000)
@@ -2550,6 +2594,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         segments.clear(); segments.addAll(u.segments)
         captions.clear(); captions.addAll(u.captions)
         audioHistory.clear(); audioHistory.addAll(u.history)
+        u.music?.let { (so, ev) -> musicLoop?.let { m -> m.startOffsetMs = so; m.events.clear(); m.events.addAll(ev) } }
         overlayStore.videoOverlay()?.let { v -> u.overlayEvents?.let { (so, ev) -> v.startOffsetMs = so; v.events.clear(); v.events.addAll(ev) } }
         tileVideos().forEach { v -> u.tileEvents[v.id]?.let { (so, ev) -> v.startOffsetMs = so; v.events.clear(); v.events.addAll(ev) } }
         main.removeCallbacks(playbackTicker)
@@ -2566,10 +2611,16 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
      * Ton-Historie. Danach Review neu aufbauen.
      */
     private fun applySegmentOrder(newOrder: List<Int>) {
+        val hadCaptions = captions.isNotEmpty()
+        remapSegments(newOrder)
+        rebuildReview(hadCaptions)
+    }
+
+    private fun remapSegments(newOrder: List<Int>) {
         val remap = TimelineRemap(segments.map { it.durationMs }, newOrder)
         val reordered = newOrder.map { segments[it] }
         segments.clear(); segments.addAll(reordered)
-        applyRemap(remap)
+        remapTimelines(remap)
     }
 
     /** Segment [idx] nicht zerstörend zuschneiden: neuer Startversatz [inMs] und Länge [durationMs] in der Datei. */
@@ -2580,7 +2631,249 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         if (cutStart == 0L && cutEnd == 0L) return
         val remap = TimelineRemap.trim(segments.map { it.durationMs }, idx, cutStart, cutEnd)
         seg.inMs = inMs; seg.durationMs = durationMs
-        applyRemap(remap)
+        val hadCaptions = captions.isNotEmpty()
+        remapTimelines(remap)
+        rebuildReview(hadCaptions)
+    }
+
+    // ---------------------------------------------------------------- Vorlagen (vorab aufgenommene Sequenzen, Pro)
+
+    private fun templateIndices(): Set<Int> = segments.indices.filter { segments[it].template != null }.toSet()
+    private fun templateName(slot: Int) = templates.get(slot)?.name ?: getString(R.string.template_default_name, slot + 1)
+
+    /** Nicht mehr benutzte Vorlagendateien löschen (ersetzte oder gelöschte Vorlagen, die in keinem Projekt stecken). */
+    private fun cleanTemplates() {
+        val inDrafts = drafts.usedTemplateFiles() ?: return
+        val open = (segments + undoState?.segments.orEmpty()).filter { it.template != null }.map { it.file.name }
+        templates.collectGarbage(inDrafts + open)
+    }
+
+    /** Segment [idx] entfernen und die Zeitachse zusammenrücken (Dateien bleiben). */
+    private fun removeSegmentAt(idx: Int) {
+        val seg = segments[idx]
+        val at = segments.take(idx).sumOf { it.durationMs }
+        remapSegments(segments.indices.filter { it != idx })
+        if (seg.template != null) musicLoop?.removeGap(at, seg.durationMs)
+    }
+
+    /**
+     * Vorlage als eigenes Segment einschieben. Alles Aufgenommene bleibt, wie es ist, und rückt nur nach hinten:
+     * Overlay- und Kachelton pausiert in der Vorlage, Hintergrundmusik läuft durch.
+     */
+    private fun insertSegmentAt(idx: Int, seg: Segment) {
+        val at = segments.take(idx).sumOf { it.durationMs }
+        val len = seg.durationMs
+        val moved = captions.map { c -> if (c.startMs < at) c else c.copy(startMs = c.startMs + len, endMs = c.endMs + len,
+            words = c.words.map { it.copy(startMs = it.startMs + len, endMs = it.endMs + len) }) }
+        captions.clear(); captions.addAll(moved)
+        fun shift(v: VideoOverlay) {
+            if (v.events.isEmpty() && v.startOffsetMs >= at) { v.startOffsetMs += len; return }
+            val ev = TimelineRemap.insertGap(v.timeline(), at, len, continuous = false)
+            v.events.clear(); v.events.addAll(ev); v.startOffsetMs = ev.first().atMs
+        }
+        overlayStore.videoOverlay()?.let { shift(it) }
+        tileVideos().forEach { shift(it) }
+        val history = audioHistory.map { e ->
+            val music = MusicLibrary.isLibraryFile(this, e.file)
+            val base = e.timeline.takeIf { it.isNotEmpty() }?.map { VideoOverlay.Event(it.fromMs, it.gain, it.playing, it.seekMs) }
+                ?: listOf(VideoOverlay.Event(e.startOffsetMs, e.volume, true))
+            val grows = if (music) e.endOffsetMs >= at else e.endOffsetMs > at
+            if (!grows) e else {
+                val ev = TimelineRemap.insertGap(base, at, len, continuous = music)
+                e.copy(startOffsetMs = ev.first().atMs, endOffsetMs = e.endOffsetMs + len,
+                    timeline = ev.map { OverlayAudioRenderer.Segment(it.atMs, it.gain, it.playing, it.seekMs) })
+            }
+        }
+        audioHistory.clear(); audioHistory.addAll(history)
+        musicLoop?.insertGap(at, len)
+        segments.add(idx, seg)
+    }
+
+    /**
+     * Beim Öffnen der Review: automatische Vorlagen einsetzen (einmal je Projekt) und nach weiteren Aufnahmen
+     * wieder an ihre Position bringen. Ergebnis: hat sich etwas geändert?
+     */
+    private fun arrangeTemplates(): Boolean {
+        if (templateSlot >= 0) return false
+        val fresh = if (templatesApplied || !isPro) emptyList() else templates.all()
+            .filter { it.position != TemplateStore.POS_OFF && VideoConcat.isPlayable(it.file) }
+            .map { Segment(it.file, it.durationMs, template = it.name, autoPos = it.position) }
+        templatesApplied = true
+        val placed = segments.filter { it.template != null && it.autoPos != 0 }
+        val auto = placed + fresh
+        if (auto.isEmpty()) return false
+        val own = segments.filter { s -> placed.none { it === s } }
+        if (own.isEmpty()) return false
+        val target = TemplateStore.arrange(own, auto.map { it to it.autoPos })
+        if (target.size == segments.size && target.indices.all { target[it] === segments[it] }) return false
+        for (i in segments.indices.reversed()) if (placed.any { it === segments[i] }) removeSegmentAt(i)
+        target.forEachIndexed { i, s -> if (auto.any { it === s }) insertSegmentAt(i, s) }
+        return true
+    }
+
+    /** Review: gespeicherte Vorlage hinter dem aktuellen Segment einfügen. */
+    private fun showInsertTemplate() {
+        if (templateSlot >= 0) return
+        val all = templates.all()
+        player?.pause()
+        val sec = Sections(this)
+        lateinit var dlg: android.app.Dialog
+        sec.section(getString(R.string.template_insert_hint))
+        if (all.isEmpty()) sec.note(getString(R.string.templates_none_yet))
+        all.forEach { t -> sec.button(t.name, fmtMs(t.durationMs)) { dlg.dismiss(); insertTemplate(t) } }
+        dlg = Sheet(this).setTitle(R.string.templates_title).setSections(sec).setOnCancelListener { player?.play() }.show()
+    }
+
+    private fun insertTemplate(t: TemplateStore.Template) {
+        if (!VideoConcat.isPlayable(t.file)) { Toast.makeText(this, R.string.segments_unreadable_title, Toast.LENGTH_LONG).show(); return }
+        main.removeCallbacks(undoExpire); undoExpire.run()
+        val at = ((player?.currentMediaItemIndex ?: segments.lastIndex) + 1).coerceIn(0, segments.size)
+        val hadCaptions = captions.isNotEmpty()
+        insertSegmentAt(at, Segment(t.file, t.durationMs, template = t.name))
+        rebuildReview(hadCaptions)
+        Toast.makeText(this, R.string.template_inserted, Toast.LENGTH_LONG).show()
+    }
+
+    /** Menü: die drei Plätze. */
+    private fun showTemplates() {
+        if (!requirePro()) return
+        val sec = Sections(this)
+        lateinit var dlg: android.app.Dialog
+        val positions = resources.getStringArray(R.array.template_positions)
+        sec.section(getString(R.string.templates_hint))
+        for (slot in 0 until TemplateStore.SLOTS) {
+            val t = templates.get(slot)
+            if (t == null) sec.button(getString(R.string.template_default_name, slot + 1), getString(R.string.template_empty)) { dlg.dismiss(); startTemplateRecording(slot) }
+            else sec.button(t.name, fmtMs(t.durationMs) + " · " + positions[TemplateStore.POSITIONS.indexOf(t.position).coerceAtLeast(0)]) { dlg.dismiss(); showTemplate(slot) }
+        }
+        dlg = Sheet(this).setTitle(R.string.templates_title).setSections(sec).show()
+    }
+
+    private fun showTemplate(slot: Int) {
+        val t = templates.get(slot) ?: return
+        val sec = Sections(this)
+        lateinit var dlg: android.app.Dialog
+        val name = android.widget.EditText(this).apply {
+            setText(t.name); setSingleLine(); textSize = 16f; setTextColor(android.graphics.Color.WHITE)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(24)); hint = getString(R.string.template_name)
+        }
+        sec.section(getString(R.string.template_name)); sec.custom(name)
+        sec.section(getString(R.string.template_position))
+        sec.choice(getString(R.string.template_position), resources.getStringArray(R.array.template_positions).toList(),
+            TemplateStore.POSITIONS.indexOf(t.position).coerceAtLeast(0), sub = getString(R.string.template_position_hint)) { i ->
+            templates.get(slot)?.let { templates.put(it.copy(position = TemplateStore.POSITIONS[i])) }
+        }
+        sec.section(null)
+        sec.button(getString(R.string.template_preview), fmtMs(t.durationMs)) { previewTemplate(t) }
+        sec.button(getString(R.string.template_rerecord)) { dlg.dismiss(); startTemplateRecording(slot) }
+        sec.button(getString(R.string.delete), destructive = true) {
+            Sheet(this).setTitle(t.name).setMessage(R.string.template_delete_msg)
+                .setPositiveButton(R.string.delete) { _, _ -> templates.remove(slot); cleanTemplates(); dlg.dismiss() }
+                .setNegativeButton(R.string.cancel, null).show()
+        }
+        dlg = Sheet(this).setTitle(t.name).setSections(sec).setPositiveButton(R.string.ok, null)
+            .setOnDismissListener {
+                val n = name.text.toString().trim()
+                templates.get(slot)?.let { cur -> if (n.isNotEmpty() && n != cur.name) templates.put(cur.copy(name = n)) }
+            }.show()
+    }
+
+    private fun previewTemplate(t: TemplateStore.Template) {
+        val p = newLeanPlayer()
+        val view = androidx.media3.ui.PlayerView(this).apply { player = p; useController = false; setOnClickListener { if (p.isPlaying) p.pause() else p.play() } }
+        val box = android.widget.FrameLayout(this).apply {
+            addView(view, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, (420 * resources.displayMetrics.density).toInt()))
+        }
+        p.setMediaItem(MediaItem.fromUri(Uri.fromFile(t.file))); p.repeatMode = Player.REPEAT_MODE_ALL; p.prepare(); p.play()
+        Sheet(this).setTitle(t.name).setView(box).setOnDismissListener { p.release() }.show()
+    }
+
+    /** Ab jetzt nimmt die normale Aufnahme eine Vorlage auf (höchstens 60 s, ohne Hintergrundmusik). */
+    private fun startTemplateRecording(slot: Int) {
+        if (segments.isNotEmpty() || activeRecording != null) { Toast.makeText(this, R.string.templates_busy, Toast.LENGTH_LONG).show(); return }
+        setMusic(null, record = false)
+        templateSlot = slot
+        refreshUi()
+    }
+
+    private fun leaveTemplateMode() {
+        if (segments.isEmpty()) { templateSlot = -1; refreshUi(); return }
+        Sheet(this).setTitle(R.string.discard_title).setMessage(getString(R.string.discard_msg, segments.size))
+            .setPositiveButton(R.string.discard) { _, _ -> clearProject(); templateSlot = -1; refreshUi() }
+            .setNegativeButton(R.string.cancel, null).show()
+    }
+
+    /** Offenes Projekt samt Dateien verwerfen. */
+    private fun clearProject() {
+        main.removeCallbacks(undoExpire); undoExpire.run()
+        segments.forEach { if (it.template == null) it.file.delete() }
+        segments.clear()
+        audioHistory.forEach { if (!MusicLibrary.isLibraryFile(this, it.file)) it.file.delete() }
+        audioHistory.clear()
+        captions.clear(); reviewTexts.clear()
+        captionSettings = loadDefaultCaptionSettings()
+        clearOverlays(); resetMosaic()
+        clearSession()
+    }
+
+    /** Aufnahme als Vorlage ablegen: unverändert übernehmen oder einmal fertig rechnen (Overlay-Ton, Texte, Schnitte). */
+    private fun saveTemplate() {
+        val slot = templateSlot
+        if (slot < 0 || segments.isEmpty()) return
+        val bad = unreadableSegments()
+        if (bad.isNotEmpty()) {
+            if (reportUnreadable(bad)) applySegmentOrder(segments.indices.filter { it !in bad }) else exitReview()
+            return
+        }
+        val dest = templates.newFile(slot)
+        main.removeCallbacks(playbackTicker)
+        player?.release(); player = null
+        reviewOverlayPlayer?.release(); reviewOverlayPlayer = null
+        binding.review.playerView.player = null
+        val mixes = allAudioMixes()
+
+        fun done(durationMs: Long) {
+            val old = templates.get(slot)
+            templates.put(TemplateStore.Template(slot, templateName(slot), dest, durationMs, old?.position ?: TemplateStore.POS_OFF))
+            clearProject()
+            templateSlot = -1
+            setControlsEnabled(true)
+            cleanTemplates()
+            exitReview()
+            Toast.makeText(this, R.string.template_saved, Toast.LENGTH_SHORT).show()
+            showTemplate(slot)
+        }
+        fun failed(message: String) {
+            dest.delete(); setControlsEnabled(true)
+            buildPlayer(); main.post(playbackTicker)
+            Sheet(this).setTitle(getString(R.string.error, "")).setMessage(message).setPositiveButton(R.string.ok, null).show()
+        }
+
+        val single = segments.singleOrNull()?.takeIf { !it.trimmed && kotlin.math.abs(it.micGain - 1f) < 0.01f && mixes.isEmpty() && reviewTexts.isEmpty() }
+        if (single != null) {
+            try { if (!single.file.renameTo(dest)) single.file.copyTo(dest, overwrite = true) }
+            catch (e: Exception) { failed(errorText(e, R.string.err_save_failed)); return }
+            done(single.durationMs); return
+        }
+        setControlsEnabled(false)
+        val dialog = MaterialAlertDialogBuilder(this).setTitle(R.string.templates_title)
+            .setMessage(getString(R.string.export_running, 0)).setCancelable(false).show()
+        val ex = Exporter(this)
+        ex.saveTo = dest
+        ex.postOverlays = reviewTexts.map { it.spec() }
+        ex.micGains = segments.map { it.micGain }
+        exporter = ex
+        val listener = object : Exporter.Listener {
+            override fun onProgress(percent: Int) { dialog.setMessage(getString(R.string.export_running, percent)) }
+            override fun onDone(uri: Uri) {
+                dialog.dismiss(); ex.release(); exporter = null
+                val ms = VideoConcat.durationUs(dest) / 1000
+                if (ms > 0) done(ms) else failed(getString(R.string.segments_unreadable_title))
+            }
+            override fun onError(message: String) { dialog.dismiss(); ex.release(); exporter = null; failed(message) }
+        }
+        try { ex.exportClips(segments.map { it.clip() }, null, listener, mixes) }
+        catch (e: Exception) { Log.e(TAG, "Vorlage speichern fehlgeschlagen", e); listener.onError(errorText(e, R.string.err_save_failed)) }
     }
 
     // ---------------------------------------------------------------- Zuschnitt (Anfang/Ende kürzen)
@@ -2595,7 +2888,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         sec.section(getString(R.string.trim_pick_hint))
         lateinit var dlg: android.app.Dialog
         segments.forEachIndexed { i, seg ->
-            val label = getString(R.string.trim_segment_label, i + 1) + if (i == current) "  ●" else ""
+            val label = (seg.template ?: getString(R.string.trim_segment_label, i + 1)) + if (i == current) "  ●" else ""
             val sub = fmtMs(seg.durationMs) + if (seg.trimmed) "  ✂ " + getString(R.string.trim_trimmed) else ""
             sec.button(label, sub) { dlg.dismiss(); showTrimSheet(i) }
         }
@@ -2726,15 +3019,15 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             segments.map { it.copy() }, captions.toList(), audioHistory.toList(),
             overlayStore.videoOverlay()?.let { it.startOffsetMs to it.events.toList() },
             tileVideos().associate { it.id to (it.startOffsetMs to it.events.toList()) },
-            removedFile
+            removedFile,
+            musicLoop?.let { it.startOffsetMs to it.events.toList() }
         )
     }
 
     /** Zeitgebundene Daten (Untertitel, Overlay- und Kachel-Ton) umrechnen und die Review neu aufbauen. */
-    private fun applyRemap(remap: TimelineRemap) {
+    private fun remapTimelines(remap: TimelineRemap) {
         val total = remap.totalMs
 
-        val hadCaptions = captions.isNotEmpty()
         val newCaptions = remap.captions(captions)
         captions.clear(); captions.addAll(newCaptions)
 
@@ -2756,14 +3049,20 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 timeline = ev.map { OverlayAudioRenderer.Segment(it.atMs, it.gain, it.playing, it.seekMs) })
         }
         audioHistory.clear(); audioHistory.addAll(newHistory)
+    }
 
-        // Review neu aufbauen
+    /** Review nach einer Änderung an den Segmenten neu aufbauen. */
+    private fun rebuildReview(hadCaptions: Boolean) {
         main.removeCallbacks(playbackTicker)
         reviewOverlayPlayer?.release(); reviewOverlayPlayer = null
         buildPlayer()
         main.post(playbackTicker)
         refreshCaptionUi()
         persistSession()
+        regenerateCaptions(hadCaptions)
+    }
+
+    private fun regenerateCaptions(hadCaptions: Boolean) {
         // Untertitel nach dem Schnitt neu erkennen: Blöcke passen dann exakt zur neuen Reihenfolge.
         // (Die Umrechnung oben bleibt als Zwischenstand, bis die Erkennung fertig ist.)
         if (hadCaptions && !transcribing) {
@@ -2988,8 +3287,32 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
 
     // ---------------------------------------------------------------- Review
 
+    /** Segmente, deren Datei fehlt oder nicht lesbar ist. */
+    private fun unreadableSegments(): List<Int> = segments.indices.filter { !VideoConcat.isPlayable(segments[it].file) }
+
+    /** Meldet unlesbare Segmente. Ist kein lesbares übrig, wird das Projekt geleert; Ergebnis: geht es weiter? */
+    private fun reportUnreadable(bad: List<Int>): Boolean {
+        bad.forEach { i -> val f = segments[i].file
+            CrashLog.note(this, "unreadable segment ${i + 1}/${segments.size} exists=${f.exists()} bytes=${f.length()} durationMs=${segments[i].durationMs} ${f.name}") }
+        Sheet(this).setTitle(getString(R.string.segments_unreadable_title))
+            .setMessage(getString(R.string.segments_unreadable, bad.size)).setPositiveButton(R.string.ok, null).show()
+        if (bad.size < segments.size) return true
+        main.removeCallbacks(undoExpire); undoExpire.run()
+        segments.clear(); captions.clear(); reviewTexts.clear()
+        trimAudioHistory(0)
+        persistSession()
+        return false
+    }
+
     private fun enterReview() {
+        val bad = unreadableSegments()
+        if (bad.isNotEmpty() && !reportUnreadable(bad)) { refreshUi(); return }
+        val hadCaptions = captions.isNotEmpty()
+        if (bad.isNotEmpty()) remapSegments(segments.indices.filter { it !in bad })
+        val changed = arrangeTemplates() || bad.isNotEmpty()
+        if (changed) persistSession()
         inReview = true
+        binding.review.saveDraftButton.visibility = if (templateSlot >= 0) android.view.View.INVISIBLE else android.view.View.VISIBLE
         cameraProvider?.unbindAll()          // Kamera freigeben, spart Akku und Decoder
         overlayPlayer?.stop()                // Puffer des Vorschau-Overlay-Players freigeben
         tilePlayers.values.forEach { it.stop() }
@@ -3002,10 +3325,11 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         binding.review.captionView.onSettingsChanged = { persistSession(); saveDefaultCaptionSettings() }
         binding.review.captionView.onEditRequested = { idx -> showCaptionEditor(idx) }
         buildPlayer()
-        if (prefs.getBoolean("captions_auto", false) && captions.isEmpty() && !transcribing) {
+        if (changed) regenerateCaptions(hadCaptions)
+        if (templateSlot < 0 && prefs.getBoolean("captions_auto", false) && captions.isEmpty() && !transcribing) {
             main.postDelayed({ if (inReview) startTranscription(prefs.getString("captions_lang", null)) }, 300)
         }
-        main.post(playbackTicker)
+        main.removeCallbacks(playbackTicker); main.post(playbackTicker)
     }
 
     private fun buildPlayer() {
@@ -3160,6 +3484,8 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         val pos = before + p.currentPosition.coerceAtLeast(0)
         val total = segments.sumOf { it.durationMs }
         syncReviewOverlayAudio(pos, p.isPlaying)
+        binding.review.reviewBar.templates = templateIndices()
+        binding.review.scrubBar.templateNames = segments.map { it.template }
         binding.review.reviewBar.updatePlayback(segments.map { it.durationMs }, pos, deleteArmed)
         binding.review.scrubBar.segmentsMs = segments.map { it.durationMs }
         binding.review.scrubBar.positionMs = pos
@@ -3174,6 +3500,14 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         if (segments.isEmpty()) return
         disarmDelete()
         player?.pause()
+        val bad = unreadableSegments()
+        if (bad.isNotEmpty()) {
+            if (reportUnreadable(bad)) {
+                main.removeCallbacks(undoExpire); undoExpire.run()
+                applySegmentOrder(segments.indices.filter { it !in bad })
+            } else exitReview()
+            return
+        }
         val info = VideoConcat.inspect(segments.first().file)
         val recordedHeight = if (info.rotation == 90 || info.rotation == 270) info.width else info.height
         val totalSec = segments.sumOf { it.durationMs } / 1000.0
@@ -3256,11 +3590,12 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         ex.captionSettings = captionSettings.copy()
         ex.postOverlays = reviewTexts.map { it.spec() } + listOfNotNull(watermarkSpec())
         ex.micGains = segments.map { it.micGain }
+        ex.hasTemplates = segments.any { it.template != null }
         exporter = ex
         val audioMix = allAudioMixes()
         val progressRes = if (audioMix.isEmpty() && segments.all { kotlin.math.abs(it.micGain - 1f) < 0.01f })
             R.string.export_running else R.string.export_running_mix
-        ex.exportClips(segments.map { it.clip() }, targetHeight, object : Exporter.Listener {
+        val listener = object : Exporter.Listener {
             override fun onProgress(percent: Int) {
                 dialog.setMessage(getString(progressRes, percent))
             }
@@ -3272,9 +3607,9 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 if (backedUp) {
                     drafts.pruneAuto(keep)
                 } else {
-                    segments.forEach { it.file.delete() }
+                    segments.forEach { if (it.template == null) it.file.delete() }
                     segments.clear()
-                    audioHistory.forEach { it.file.delete() }
+                    audioHistory.forEach { if (!MusicLibrary.isLibraryFile(this@MainActivity, it.file)) it.file.delete() }
                     audioHistory.clear()
                     captions.clear()
                     reviewTexts.clear()
@@ -3302,7 +3637,13 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                     .setPositiveButton(R.string.ok, null)
                     .show()
             }
-        }, audioMix, micGain)
+        }
+        try { ex.exportClips(segments.map { it.clip() }, targetHeight, listener, audioMix, micGain) }
+        catch (e: Exception) {
+            Log.e(TAG, "Export starten fehlgeschlagen", e)
+            CrashLog.note(this, "export start failed: $e")
+            listener.onError(errorText(e, R.string.err_save_failed))
+        }
     }
 
     private fun shareVideo(uri: Uri) {
@@ -3320,9 +3661,9 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             .setMessage(getString(R.string.discard_msg, segments.size))
             .setPositiveButton(R.string.discard) { _, _ ->
                 activeRecording?.stop(); activeRecording = null
-                segments.forEach { it.file.delete() }
+                segments.forEach { if (it.template == null) it.file.delete() }
                 segments.clear()
-                audioHistory.forEach { it.file.delete() }
+                audioHistory.forEach { if (!MusicLibrary.isLibraryFile(this@MainActivity, it.file)) it.file.delete() }
                 audioHistory.clear()
                 captions.clear()
                 reviewTexts.clear()
@@ -3339,8 +3680,8 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
 
     // ---------------------------------------------------------------- Absturzschutz
 
-    private val sessionFile by lazy { File(cacheDir, "session.json") }
-    private val sessionImgDir by lazy { File(cacheDir, "session_img").apply { mkdirs() } }
+    private val sessionFile by lazy { File(workDir, "session.json") }
+    private val sessionImgDir by lazy { File(workDir, "session_img").apply { mkdirs() } }
 
     /**
      * Schreibt den Arbeitsstand (Segmente, Overlays, Kameraeinstellung) in eine Datei.
@@ -3351,7 +3692,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             if (segments.isEmpty()) { sessionFile.delete(); return }
             val segs = org.json.JSONArray()
             segments.forEach { segs.put(org.json.JSONObject().put("path", it.file.absolutePath).put("durationMs", it.durationMs).put("micGain", it.micGain.toDouble())
-                .put("inMs", it.inMs).put("srcDurationMs", it.srcDurationMs)) }
+                .put("inMs", it.inMs).put("srcDurationMs", it.srcDurationMs).put("template", it.template ?: "").put("autoPos", it.autoPos)) }
             val ovs = org.json.JSONArray()
             overlayStore.items.forEach { o ->
                 val j = org.json.JSONObject()
@@ -3391,6 +3732,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 }
             }) else null
             val root = org.json.JSONObject()
+                .put("templatesApplied", templatesApplied)
                 .put("segments", segs).put("overlays", ovs).put("audioTracks", tracks)
                 .put("music", musicLoop?.toJson() ?: org.json.JSONObject.NULL)
                 .put("colorFilter", compositor.colorFilter)
@@ -3417,14 +3759,19 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
 
     private fun recoverSessionIfAny() {
         try {
-            if (sessionFile.exists()) {
-                val info = drafts.recoverFromSession(org.json.JSONObject(sessionFile.readText()))
+            // bis 1.3.2 lag die Sitzung im cacheDir
+            val source = listOf(sessionFile, File(cacheDir, "session.json")).firstOrNull { it.exists() }
+            if (source != null) {
+                val info = drafts.recoverFromSession(org.json.JSONObject(source.readText()))
                 if (info != null) Toast.makeText(this, R.string.recovered, Toast.LENGTH_LONG).show()
             }
         } catch (e: Exception) { Log.w(TAG, "Wiederherstellung fehlgeschlagen", e) }
         clearSession()
         // Was jetzt noch herumliegt, gehört niemandem mehr
-        segmentDir.listFiles()?.forEach { it.delete() }
+        workDir.walkBottomUp().filter { it.isFile }.forEach { it.delete() }
+        listOf("segments", "session_img", "overlay_videos").forEach { File(cacheDir, it).deleteRecursively() }
+        File(cacheDir, "session.json").delete()
+        cleanTemplates()
     }
 
     private fun showCrashReportIfAny() {
@@ -3483,12 +3830,14 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 segments.map { it.micGain },
                 auto,
                 segments.map { DraftStore.Trim(it.inMs, it.srcDurationMs) },
-                musicLoop?.toJson()
+                musicLoop?.toJson(),
+                segments.map { s -> s.template?.let { DraftStore.TemplateRef(it, s.autoPos) } },
+                templatesApplied
             )
             captions.clear(); reviewTexts.clear()
+            segments.clear()   // vor allem anderen: die Dateien liegen jetzt im Entwurf
             setMusic(null, record = false)
             resetMosaic()
-            segments.clear()
             audioHistory.clear()
             // Dateien der Video-Overlays wurden in den Entwurf verschoben – nur Player/Textur freigeben
             overlayStore.items.filterIsInstance<VideoOverlay>().forEach {
@@ -3623,8 +3972,10 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             segments.clear()
             loaded.segments.forEachIndexed { i, (f, d) ->
                 val t = loaded.trims.getOrNull(i)
-                segments.add(Segment(f, d, loaded.micGains.getOrNull(i) ?: 1f, t?.inMs ?: 0L, t?.srcDurationMs ?: d))
+                segments.add(Segment(f, d, loaded.micGains.getOrNull(i) ?: 1f, t?.inMs ?: 0L, t?.srcDurationMs ?: d,
+                    loaded.templates.getOrNull(i)?.name, loaded.templates.getOrNull(i)?.autoPos ?: 0))
             }
+            templatesApplied = loaded.templatesApplied
             clearOverlays()
             loaded.overlays.forEach { overlayStore.add(it) }
             captions.clear(); captions.addAll(loaded.captions)
@@ -3690,13 +4041,16 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             segments.isEmpty() -> getString(R.string.ready)
             else -> getString(R.string.paused_label) + " · " + resources.getQuantityString(R.plurals.segments, segments.size, segments.size) + " · " + fmt(total)
         }
+        binding.segmentBar.templates = templateIndices()
         binding.segmentBar.update(segments.map { it.durationMs }, liveDurationMs, deleteArmed)
-        binding.segmentBar.limitMs = MAX_TOTAL_MS
-        val remaining = MAX_TOTAL_MS - currentTotalMs()
+        if (templateSlot >= 0 && !recording) binding.statusText.text =
+            getString(R.string.template_rec_status, templateName(templateSlot), fmt(total)) + "   ✕"
+        binding.segmentBar.limitMs = maxTotalMs
+        val remaining = maxTotalMs - currentTotalMs()
         binding.segmentBar.warnLevel = when { remaining <= 30_000 -> 2; remaining <= 60_000 -> 1; else -> 0 }
 
         binding.draftsButton.visibility =
-            if (segments.isEmpty() && !recording) android.view.View.VISIBLE else android.view.View.GONE
+            if (segments.isEmpty() && !recording && templateSlot < 0) android.view.View.VISIBLE else android.view.View.GONE
 
         // Während der Aufnahme sind Auflösung, Löschen und Fertig gesperrt (Kamera-Wechsel nicht).
         listOf(binding.qualityButton, binding.deleteButton, binding.finishButton).forEach {
@@ -3753,6 +4107,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
 
     override fun onDestroy() {
         super.onDestroy()
+        if (!::compositor.isInitialized) return   // doppelte Instanz, siehe onCreate
         main.removeCallbacks(playbackTicker)
         player?.release(); player = null
         reviewOverlayPlayer?.release(); reviewOverlayPlayer = null

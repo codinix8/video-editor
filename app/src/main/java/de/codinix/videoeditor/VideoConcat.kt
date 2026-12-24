@@ -51,15 +51,25 @@ object VideoConcat {
         }
     }
 
+    /** Existiert die Datei und enthält sie eine lesbare Videospur? Wirft nie. */
+    fun isPlayable(file: File): Boolean =
+        file.length() > 0 && try { inspect(file).videoFormat != null } catch (e: Exception) { Log.w(TAG, "nicht lesbar: ${file.name}", e); false }
+
     /** Prüft, ob alle Dateien kompatibel für das schnelle Zusammenfügen sind. */
-    fun canFastConcat(files: List<File>): Boolean {
+    fun canFastConcat(files: List<File>, sameEncoder: Boolean = false): Boolean {
         if (files.isEmpty()) return false
         val first = inspect(files.first())
         if (first.videoFormat == null) return false
         return files.drop(1).all { f ->
             val info = inspect(f)
-            sameVideo(first, info) && sameAudio(first.audioFormat, info.audioFormat)
+            sameVideo(first, info) && (!sameEncoder || sameCodecData(first, info)) && sameAudio(first.audioFormat, info.audioFormat)
         }
+    }
+
+    /** Files recorded at different times may carry different codec headers; copying them into one track would break playback. */
+    private fun sameCodecData(a: StreamInfo, b: StreamInfo): Boolean = listOf("csd-0", "csd-1").all { key ->
+        fun data(f: MediaFormat?): ByteBuffer? = f?.takeIf { it.containsKey(key) }?.getByteBuffer(key)?.duplicate()?.apply { rewind() }
+        data(a.videoFormat) == data(b.videoFormat)
     }
 
     private fun sameVideo(a: StreamInfo, b: StreamInfo): Boolean {

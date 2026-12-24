@@ -267,6 +267,7 @@
         <item>إرشادات المنصة لـ TikTok وReels وShorts</item>
         <item>حتى 5 نسخ تصدير احتياطية</item>
         <item>بلا علامة مائية</item>
+        <item>3 قوالب للمقاطع المتكررة</item>
     </string-array>
     <string name="export_watermark_note">تتضمن التصديرات المجانية علامة مائية صغيرة “Made with BabaCut” وتقتصر على 1080p.</string>
     <string name="export_no_watermark">تصدير بلا علامة مائية، حتى 4K</string>
@@ -345,4 +346,34 @@
     <string name="music_later_hint">تسري على بقية التسجيل. للفيديو كله: الصوت في المراجعة.</string>
     <string name="sound_track_music">الموسيقى: %1$s</string>
     <string name="trim_delete_segment">حذف هذا المقطع</string>
+    <string name="segments_unreadable_title">التسجيل غير قابل للقراءة</string>
+    <string name="segments_unreadable">عدد التسجيلات غير القابلة للقراءة: %1$d. أُزيلت من المشروع. الباقي لم يتغير.</string>
+    <string name="templates_title">القوالب</string>
+    <string name="tool_templates">القوالب</string>
+    <string name="templates_short">احفظ حتى 3 تسجيلات وأدرجها في كل فيديو</string>
+    <string name="templates_count">تم حفظ %1$d من %2$d</string>
+    <string name="templates_hint">سجّل مرة واحدة، مثل «تابعني من فضلك»، واستخدمه في كل فيديو. حتى 60 ثانية لكل قالب.</string>
+    <string name="templates_none_yet">لا يوجد قالب بعد. سجّله من شاشة الكاميرا: الإعدادات ← القوالب.</string>
+    <string name="templates_busy">أنهِ التسجيل الحالي أو تجاهله أولاً.</string>
+    <string name="template_default_name">قالب %1$d</string>
+    <string name="template_empty">فارغ · المس للتسجيل</string>
+    <string name="template_name">الاسم</string>
+    <string name="template_position">إدراج تلقائي</string>
+    <string name="template_position_hint">إذا كانت مقاطع الفيديو قليلة، يوضع القالب في النهاية.</string>
+    <string name="template_preview">معاينة</string>
+    <string name="template_rerecord">إعادة التسجيل</string>
+    <string name="template_delete_msg">سيُحذف القالب. المسودات التي تحتويه تحتفظ به.</string>
+    <string name="template_rec_status">%1$s · %2$s · بحد أقصى 60 ث</string>
+    <string name="template_saved">تم حفظ القالب</string>
+    <string name="template_no_music">تُسجَّل القوالب بدون موسيقى خلفية. تستمر موسيقى الفيديو.</string>
+    <string name="template_no_captions">تُنشأ الترجمة في الفيديو النهائي وليس في القالب.</string>
+    <string name="template_insert_hint">المس للإدراج بعد المقطع الحالي</string>
+    <string name="template_inserted">تم إدراج القالب. اضغط مطولاً عليه في الشريط واسحبه لنقله.</string>
+    <string-array name="template_positions">
+        <item>إيقاف</item>
+        <item>المقطع الثاني</item>
+        <item>المقطع الثالث</item>
+        <item>المقطع الرابع</item>
+        <item>في النهاية</item>
+    </string-array>
 </resources>
