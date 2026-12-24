@@ -44,6 +44,18 @@ object CrashLog {
 
     fun previous(context: Context): String? = File(context.filesDir, "crash_prev.txt").takeIf { it.exists() }?.readText()
 
+    /** Short technical notes about handled failures (last 20 lines), shown with the crash report in the settings. */
+    fun note(context: Context, line: String) {
+        try {
+            val f = File(context.filesDir, "notes.txt")
+            val old = if (f.exists()) f.readLines() else emptyList()
+            f.writeText((old + "${java.util.Date()} ${BuildConfig.VERSION_NAME} $line").takeLast(20).joinToString("\n"))
+        } catch (_: Exception) { }
+    }
+
+    fun notes(context: Context): String? =
+        File(context.filesDir, "notes.txt").takeIf { it.exists() }?.readText()?.ifBlank { null }
+
     /**
      * What Android itself recorded about our last process deaths (Android 11+): native crashes, freezes and
      * out-of-memory kills never reach the Java handler above. Technical text for the developer, not localised.

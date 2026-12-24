@@ -262,6 +262,7 @@
         <item>Guías para TikTok, Reels y Shorts</item>
         <item>Hasta 5 copias de exportación</item>
         <item>Sin marca de agua</item>
+        <item>3 plantillas para secuencias recurrentes</item>
     </string-array>
     <string name="export_watermark_note">Las exportaciones gratuitas incluyen una pequeña marca de agua “Made with BabaCut” y se limitan a 1080p.</string>
     <string name="export_no_watermark">Exportar sin marca de agua, hasta 4K</string>
@@ -340,4 +341,35 @@
     <string name="music_later_hint">Se aplica al resto de la grabación. Para todo el vídeo: Sonido en la revisión.</string>
     <string name="sound_track_music">Música: %1$s</string>
     <string name="trim_delete_segment">Eliminar este segmento</string>
+    <string name="segments_unreadable_title">Grabación no legible</string>
+    <string name="segments_unreadable">Grabaciones no legibles: %1$d. Se han quitado del proyecto. El resto no ha cambiado.</string>
+    <string name="templates_title">Plantillas</string>
+    <string name="tool_templates">Plantillas</string>
+    <string name="templates_short">Guarda hasta 3 grabaciones e insértalas en cada vídeo</string>
+    <string name="templates_count">%1$d de %2$d guardadas</string>
+    <string name="templates_hint">Graba una vez, por ejemplo «sígueme», y úsalo en cada vídeo. Hasta 60 segundos cada una.</string>
+    <string name="templates_none_yet">Aún no hay plantillas. Grábalas en la cámara: Ajustes → Plantillas.</string>
+    <string name="templates_busy">Primero termina o descarta la grabación actual.</string>
+    <string name="template_default_name">Plantilla %1$d</string>
+    <string name="template_empty">Vacía · toca para grabar</string>
+    <string name="template_name">Nombre</string>
+    <string name="template_position">Insertar automáticamente</string>
+    <string name="template_position_hint">Si el vídeo tiene pocos segmentos, la plantilla va al final.</string>
+    <string name="template_preview">Ver</string>
+    <string name="template_rerecord">Grabar de nuevo</string>
+    <string name="template_delete_msg">Se eliminará la plantilla. Los borradores que ya la contienen la conservan.</string>
+    <string name="template_rec_status">%1$s · %2$s · máx. 60 s</string>
+    <string name="template_saved">Plantilla guardada</string>
+    <string name="template_no_music">Las plantillas se graban sin música de fondo. La música del vídeo sigue sonando.</string>
+    <string name="template_no_captions">Los subtítulos se crean en el vídeo final, no en la plantilla.</string>
+    <string name="template_insert_hint">Toca para insertarla tras el segmento actual</string>
+    <string name="template_inserted">Plantilla insertada. Mantén pulsada en la barra y arrastra para moverla.</string>
+    <string-array name="template_positions">
+        <item>No</item>
+        <item>Al principio (intro)</item>
+        <item>En 2.ª posición</item>
+        <item>En 3.ª posición</item>
+        <item>En 4.ª posición</item>
+        <item>Al final (outro)</item>
+    </string-array>
 </resources>

@@ -25,6 +25,8 @@ object MusicLibrary {
     @Volatile var lastError: String? = null; private set
 
     fun dir(ctx: Context): File = File(ctx.filesDir, "music").also { it.mkdirs() }
+    /** Library tracks are shared by all projects: never move or delete them together with a project. */
+    fun isLibraryFile(ctx: Context, f: File): Boolean = f.absoluteFile.parentFile == dir(ctx).absoluteFile
     private fun indexFile(ctx: Context) = File(dir(ctx), "index.json")
     fun file(ctx: Context, t: Track): File = File(dir(ctx), t.file)
     fun isCached(ctx: Context, t: Track): Boolean = file(ctx, t).let { it.exists() && it.length() > 10_000 }
@@ -99,6 +101,18 @@ class MusicLoop(
     fun timeline(): List<VideoOverlay.Event> =
         if (events.isEmpty()) listOf(VideoOverlay.Event(startOffsetMs, volume, true)) else events.toList()
     fun trimEvents(totalMs: Long) { events.removeAll { it.atMs > totalMs } }
+    /** A template of [lenMs] was inserted at [atMs]: the music keeps playing, later changes move with the recording. */
+    fun insertGap(atMs: Long, lenMs: Long) {
+        startOffsetMs = TimelineRemap.shiftContinuous(startOffsetMs, atMs, lenMs)
+        val moved = TimelineRemap.insertGap(events, atMs, lenMs, continuous = true)
+        events.clear(); events.addAll(moved)
+    }
+    fun removeGap(atMs: Long, lenMs: Long) {
+        fun back(ms: Long) = if (ms >= atMs + lenMs) ms - lenMs else minOf(ms, atMs)
+        startOffsetMs = back(startOffsetMs)
+        val moved = events.map { it.copy(atMs = back(it.atMs)) }
+        events.clear(); events.addAll(moved)
+    }
     val soundOn: Boolean get() = timeline().any { it.playing && it.gain > 0.005f }
 
     /** Position in the track at recording time [atMs] (sum of the "playing" stretches, looped). */

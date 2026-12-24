@@ -262,6 +262,7 @@
         <item>Plattform-Hilfslinien für TikTok, Reels und Shorts</item>
         <item>Bis zu 5 Export-Sicherungen</item>
         <item>Kein Wasserzeichen</item>
+        <item>3 Vorlagen für wiederkehrende Sequenzen</item>
     </string-array>
     <string name="export_watermark_note">Gratis-Exporte tragen ein kleines „Made with BabaCut“-Wasserzeichen und sind auf 1080p begrenzt.</string>
     <string name="export_no_watermark">Export ohne Wasserzeichen, bis 4K</string>
@@ -340,4 +341,35 @@
     <string name="music_later_hint">Gilt für den Rest der Aufnahme. Für das ganze Video: Ton in der Review.</string>
     <string name="sound_track_music">Musik: %1$s</string>
     <string name="trim_delete_segment">Dieses Segment löschen</string>
+    <string name="segments_unreadable_title">Aufnahme nicht lesbar</string>
+    <string name="segments_unreadable">Nicht lesbare Aufnahmen: %1$d. Sie wurden aus dem Projekt entfernt. Der Rest ist unverändert.</string>
+    <string name="templates_title">Vorlagen</string>
+    <string name="tool_templates">Vorlagen</string>
+    <string name="templates_short">Bis zu 3 Aufnahmen speichern und in jedes Video einfügen</string>
+    <string name="templates_count">%1$d von %2$d gespeichert</string>
+    <string name="templates_hint">Einmal aufnehmen, zum Beispiel „Bitte folgt mir“, und in jedem Video verwenden. Je bis zu 60 Sekunden.</string>
+    <string name="templates_none_yet">Noch keine Vorlage gespeichert. Aufnehmen im Kamerabild: Einstellungen → Vorlagen.</string>
+    <string name="templates_busy">Bitte zuerst die aktuelle Aufnahme fertigstellen oder verwerfen.</string>
+    <string name="template_default_name">Vorlage %1$d</string>
+    <string name="template_empty">Leer · tippen zum Aufnehmen</string>
+    <string name="template_name">Name</string>
+    <string name="template_position">Automatisch einfügen</string>
+    <string name="template_position_hint">Hat ein Video zu wenige Segmente, kommt die Vorlage ans Ende.</string>
+    <string name="template_preview">Ansehen</string>
+    <string name="template_rerecord">Neu aufnehmen</string>
+    <string name="template_delete_msg">Die Vorlage wird gelöscht. Entwürfe, die sie schon enthalten, behalten sie.</string>
+    <string name="template_rec_status">%1$s · %2$s · max. 60 s</string>
+    <string name="template_saved">Vorlage gespeichert</string>
+    <string name="template_no_music">Vorlagen werden ohne Hintergrundmusik aufgenommen. Die Musik des Videos läuft durch.</string>
+    <string name="template_no_captions">Untertitel entstehen im fertigen Video, nicht in der Vorlage.</string>
+    <string name="template_insert_hint">Tippen fügt sie hinter dem aktuellen Segment ein</string>
+    <string name="template_inserted">Vorlage eingefügt. Zum Verschieben in der Leiste halten und ziehen.</string>
+    <string-array name="template_positions">
+        <item>Aus</item>
+        <item>Am Anfang (Intro)</item>
+        <item>An 2. Stelle</item>
+        <item>An 3. Stelle</item>
+        <item>An 4. Stelle</item>
+        <item>Am Ende (Outro)</item>
+    </string-array>
 </resources>

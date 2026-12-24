@@ -7,6 +7,7 @@ on:
     branches: [ main ]
     paths:
       - 'app/src/main/java/de/codinix/videoeditor/Exporter.kt'
+      - 'app/src/main/java/de/codinix/videoeditor/Drafts.kt'
       - 'app/src/main/java/de/codinix/videoeditor/OverlayAudioRenderer.kt'
       - 'app/src/main/java/de/codinix/videoeditor/VideoConcat.kt'
       - 'app/src/main/java/de/codinix/videoeditor/whisper/**'

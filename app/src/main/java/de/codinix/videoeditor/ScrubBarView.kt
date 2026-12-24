@@ -23,6 +23,10 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     var segmentsMs: List<Long> = emptyList()
         set(v) { field = v; clampView(); invalidate() }
+    /** Name je Segment, wenn es aus einer Vorlage stammt, sonst null. */
+    var templateNames: List<String?> = emptyList()
+        set(v) { if (field != v) { field = v; invalidate() } }
+    private fun isTemplate(i: Int) = templateNames.getOrNull(i) != null
     var positionMs: Long = 0
         set(v) { if (!scrubbing) { field = v; ensureVisible(v); invalidate() } }
 
@@ -102,6 +106,12 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF }
     private val segPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt() }
     private val playedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF3B4E.toInt() }
+    private val templatePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TEMPLATE_COLOR }
+    private val templatePlayedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TEMPLATE_PLAYED_COLOR }
+    private val namePaint = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; textSize = 11f * resources.displayMetrics.density; typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setShadowLayer(3f, 0f, 0f, 0xFF3A2A66.toInt())
+    }
     private val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textSize = 12f * resources.displayMetrics.density
@@ -135,23 +145,33 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
         val gap = 3f * resources.displayMetrics.density
         var acc = 0L
         canvas.save(); canvas.clipRect(0f, barTop - 8f, w, barBottom + 8f)
-        segmentsMs.forEach { ms ->
+        segmentsMs.forEachIndexed { i, ms ->
             val x0 = msToX(acc); val x1 = msToX(acc + ms)
             rect.set(x0, barTop, (x1 - gap).coerceAtLeast(x0 + 1f), barBottom)
-            canvas.drawRoundRect(rect, r, r, segPaint)
+            canvas.drawRoundRect(rect, r, r, if (isTemplate(i)) templatePaint else segPaint)
             acc += ms
         }
         // Abgespielter Anteil
         val px = msToX(pos).coerceIn(0f, w)
         canvas.clipRect(0f, barTop, px, barBottom)
         acc = 0L
-        segmentsMs.forEach { ms ->
+        segmentsMs.forEachIndexed { i, ms ->
             val x0 = msToX(acc); val x1 = msToX(acc + ms)
             rect.set(x0, barTop, (x1 - gap).coerceAtLeast(x0 + 1f), barBottom)
-            canvas.drawRoundRect(rect, r, r, playedPaint)
+            canvas.drawRoundRect(rect, r, r, if (isTemplate(i)) templatePlayedPaint else playedPaint)
             acc += ms
         }
         canvas.restore()
+        // Namen der Vorlagen
+        acc = 0L
+        segmentsMs.forEachIndexed { i, ms ->
+            val x0 = msToX(acc).coerceAtLeast(0f); val x1 = (msToX(acc + ms) - gap).coerceAtMost(w)
+            templateNames.getOrNull(i)?.takeIf { x1 - x0 > 26f * dp }?.let { name ->
+                val t = android.text.TextUtils.ellipsize(name, namePaint, x1 - x0 - 10f * dp, android.text.TextUtils.TruncateAt.END).toString()
+                canvas.drawText(t, (x0 + x1 - namePaint.measureText(t)) / 2, (barTop + barBottom) / 2 - (namePaint.ascent() + namePaint.descent()) / 2, namePaint)
+            }
+            acc += ms
+        }
         // Abspielkopf
         val headW = 4f * resources.displayMetrics.density
         rect.set(px - headW / 2, barTop - 6f, px + headW / 2, barBottom + 6f)
@@ -185,7 +205,7 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
             if (!placed && i >= insert) { acc += dragMs; placed = true }   // Lücke für das angehobene Segment
             val x0 = msToX(acc); val x1 = msToX(acc + ms)
             rect.set(x0, barTop, (x1 - gap).coerceAtLeast(x0 + 1f), barBottom)
-            canvas.drawRoundRect(rect, r, r, segPaint)
+            canvas.drawRoundRect(rect, r, r, if (isTemplate(i)) templatePaint else segPaint)
             acc += ms
         }
         canvas.restore()
@@ -197,7 +217,7 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
         val hh = (barBottom - barTop) * 0.9f
         val len = dragLen.coerceAtLeast(40f * dp)
         rect.set(dragX - len / 2, dragY - hh, dragX + len / 2, dragY + hh)
-        canvas.drawRoundRect(rect, hh, hh, if (over) trashPaint else playedPaint)
+        canvas.drawRoundRect(rect, hh, hh, if (over) trashPaint else if (isTemplate(dragging)) templatePlayedPaint else playedPaint)
         val hint = if (over) context.getString(R.string.drop_delete) else context.getString(R.string.drag_hint)
         canvas.drawText(hint, (w - textPaint.measureText(hint)) / 2, barTop - 10f * dp, textPaint)
     }
@@ -294,5 +314,11 @@ class ScrubBarView @JvmOverloads constructor(context: Context, attrs: AttributeS
             }
         }
         return super.onTouchEvent(e)
+    }
+
+    companion object {
+        /** Vorlagen-Segmente: hell = noch nicht abgespielt, kräftig = abgespielt. */
+        const val TEMPLATE_COLOR = 0xFFB69CFF.toInt()
+        const val TEMPLATE_PLAYED_COLOR = 0xFF7A4DF0.toInt()
     }
 }

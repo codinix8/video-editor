@@ -262,6 +262,7 @@
         <item>راهنمای پلتفرم برای تیک‌تاک، ریلز و شورتس</item>
         <item>تا ۵ پشتیبان خروجی</item>
         <item>بدون واترمارک</item>
+        <item>۳ الگو برای بخش‌های تکراری</item>
     </string-array>
     <string name="export_watermark_note">خروجی‌های رایگان واترمارک کوچک «Made with BabaCut» دارند و به 1080p محدودند.</string>
     <string name="export_no_watermark">خروجی بدون واترمارک، تا 4K</string>
@@ -340,4 +341,35 @@
     <string name="music_later_hint">برای ادامهٔ ضبط اعمال می‌شود. برای کل ویدیو: صدا در بازبینی.</string>
     <string name="sound_track_music">موسیقی: %1$s</string>
     <string name="trim_delete_segment">حذف این بخش</string>
+    <string name="segments_unreadable_title">ضبط قابل خواندن نیست</string>
+    <string name="segments_unreadable">تعداد ضبط‌های غیرقابل خواندن: %1$d. از پروژه حذف شدند. بقیه بدون تغییر است.</string>
+    <string name="templates_title">الگوها</string>
+    <string name="tool_templates">الگوها</string>
+    <string name="templates_short">تا ۳ ضبط را ذخیره کنید و در هر ویدیو قرار دهید</string>
+    <string name="templates_count">%1$d از %2$d ذخیره شده</string>
+    <string name="templates_hint">یک بار ضبط کنید، مثلاً «لطفاً دنبال کنید»، و در هر ویدیو استفاده کنید. هر کدام تا ۶۰ ثانیه.</string>
+    <string name="templates_none_yet">هنوز الگویی ذخیره نشده. در صفحهٔ دوربین ضبط کنید: تنظیمات ← الگوها.</string>
+    <string name="templates_busy">ابتدا ضبط فعلی را تمام کنید یا دور بیندازید.</string>
+    <string name="template_default_name">الگو %1$d</string>
+    <string name="template_empty">خالی · برای ضبط لمس کنید</string>
+    <string name="template_name">نام</string>
+    <string name="template_position">درج خودکار</string>
+    <string name="template_position_hint">اگر ویدیو بخش‌های کافی نداشته باشد، الگو در پایان قرار می‌گیرد.</string>
+    <string name="template_preview">پیش‌نمایش</string>
+    <string name="template_rerecord">ضبط دوباره</string>
+    <string name="template_delete_msg">الگو حذف می‌شود. پیش‌نویس‌هایی که آن را دارند، نگهش می‌دارند.</string>
+    <string name="template_rec_status">%1$s · %2$s · حداکثر ۶۰ ثانیه</string>
+    <string name="template_saved">الگو ذخیره شد</string>
+    <string name="template_no_music">الگوها بدون موسیقی پس‌زمینه ضبط می‌شوند. موسیقی ویدیو ادامه پیدا می‌کند.</string>
+    <string name="template_no_captions">زیرنویس در ویدیوی نهایی ساخته می‌شود، نه در الگو.</string>
+    <string name="template_insert_hint">برای درج پس از بخش فعلی لمس کنید</string>
+    <string name="template_inserted">الگو درج شد. برای جابه‌جایی، در نوار نگه دارید و بکشید.</string>
+    <string-array name="template_positions">
+        <item>خاموش</item>
+        <item>در آغاز (اینترو)</item>
+        <item>بخش دوم</item>
+        <item>بخش سوم</item>
+        <item>بخش چهارم</item>
+        <item>در پایان (اوترو)</item>
+    </string-array>
 </resources>

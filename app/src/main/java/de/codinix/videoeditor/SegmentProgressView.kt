@@ -24,7 +24,13 @@ class SegmentProgressView @JvmOverloads constructor(
     private val redPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF3B4E.toInt() }
     private val armedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFC107.toInt() }
 
+    private val templatePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ScrubBarView.TEMPLATE_COLOR }
+    private val templatePlayedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ScrubBarView.TEMPLATE_PLAYED_COLOR }
+
     private var segmentsMs: List<Long> = emptyList()
+    /** Indizes der Segmente, die aus einer Vorlage stammen (andere Farbe). */
+    var templates: Set<Int> = emptySet()
+        set(v) { if (field != v) { field = v; invalidate() } }
     private var liveMs: Long = 0
     private var lastArmed = false
     /** Wiedergabeposition in ms (Review-Modus) oder -1 im Aufnahmemodus. */
@@ -67,7 +73,7 @@ class SegmentProgressView @JvmOverloads constructor(
 
         segmentsMs.forEachIndexed { i, ms ->
             val len = ms / scale * w
-            val paint = if (lastArmed && i == segmentsMs.lastIndex) armedPaint else segmentPaint
+            val paint = if (lastArmed && i == segmentsMs.lastIndex) armedPaint else if (i in templates) templatePaint else segmentPaint
             rect.set(x, 0f, (x + len - gap).coerceAtLeast(x + 1f), h)
             canvas.drawRoundRect(rect, r, r, paint)
             x += len
@@ -84,10 +90,10 @@ class SegmentProgressView @JvmOverloads constructor(
             canvas.clipRect(rect)
             // Roten Fortschritt nur über den Segmentblöcken zeichnen
             var sx = 0f
-            segmentsMs.forEach { ms ->
+            segmentsMs.forEachIndexed { i, ms ->
                 val len = ms / scale * w
                 rect.set(sx, 0f, (sx + len - gap).coerceAtLeast(sx + 1f), h)
-                canvas.drawRoundRect(rect, r, r, redPaint)
+                canvas.drawRoundRect(rect, r, r, if (i in templates) templatePlayedPaint else redPaint)
                 sx += len
             }
             canvas.restore()

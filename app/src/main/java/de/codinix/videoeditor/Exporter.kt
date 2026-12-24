@@ -126,6 +126,13 @@ class Exporter(private val context: Context) {
     /** Bild-/Text-Overlays, die für den Zeitraum vor ihrem Einfügen nachträglich aufgelegt werden. */
     var postOverlays: List<de.codinix.videoeditor.whisper.PostOverlaySpec> = emptyList()
 
+    /** Ergebnis hierhin statt in die Galerie (Vorlage speichern). */
+    var saveTo: File? = null
+    /** Mindestens ein Segment ist eine Vorlage aus einer anderen Aufnahme. */
+    var hasTemplates = false
+    /** Segment, das die Ausgabegröße vorgibt: die erste eigene Aufnahme, nicht ein vorangestelltes Intro. */
+    var referenceIndex = 0
+
     /** Mikrofon-Lautstärke je Segment (Index wie [segments]); leer = überall 1. */
     var micGains: List<Float> = emptyList()
 
@@ -144,7 +151,7 @@ class Exporter(private val context: Context) {
         val outFile = File(context.cacheDir, "export_${System.currentTimeMillis()}.mp4")
         val anyTrim = segments.any { it.trimmed }
 
-        val info = VideoConcat.inspect(segments.first().file)
+        val info = VideoConcat.inspect((segments.getOrNull(referenceIndex) ?: segments.first()).file)
         // Sichtbare Höhe berücksichtigt die Rotation (Hochkant: Breite/Höhe vertauscht).
         val visibleHeight = if (info.rotation == 90 || info.rotation == 270) info.width else info.height
         val needsScale = targetHeight != null && targetHeight < visibleHeight
@@ -171,11 +178,11 @@ class Exporter(private val context: Context) {
             return
         }
         val files = segments.map { it.file }
-        if (!needsScale && VideoConcat.canFastConcat(files)) {
+        if (!needsScale && VideoConcat.canFastConcat(files, sameEncoder = hasTemplates)) {
             worker.execute {
                 try {
                     VideoConcat.concat(files, outFile) { p -> main.post { listener.onProgress(p) } }
-                    val uri = saveToGallery(outFile)
+                    val uri = deliver(outFile)
                     outFile.delete()
                     main.post { listener.onDone(uri) }
                 } catch (e: Exception) {
@@ -193,18 +200,24 @@ class Exporter(private val context: Context) {
         audioWavs: List<File> = emptyList(),
         micGain: Float = 1f
     ) {
-        val videoEffects = buildList {
-            if (targetHeight != null) add(Presentation.createForHeight(targetHeight))
-        }
         fun micProcessorsFor(i: Int) = gainProcessors(micGains.getOrNull(i) ?: micGain)
 
         // Ausgabegröße (aufrecht) für die Untertitel-Bitmaps
-        val info0 = VideoConcat.inspect(segments.first().file)
+        val info0 = VideoConcat.inspect((segments.getOrNull(referenceIndex) ?: segments.first()).file)
         val rot = info0.rotation == 90 || info0.rotation == 270
         val visW = if (rot) info0.height else info0.width
         val visH = if (rot) info0.width else info0.height
         val outH = targetHeight?.takeIf { it < visH } ?: visH
         val outW = if (visH > 0) (visW.toLong() * outH / visH).toInt() else visW
+
+        // Verschiedene Aufnahmegrößen (z. B. Vorlage in anderer Auflösung): alles auf die Ausgabegröße bringen
+        val sizes = segments.map { VideoConcat.inspect(it.file) }
+            .map { val r = it.rotation == 90 || it.rotation == 270; if (r) it.height to it.width else it.width to it.height }.distinct()
+        val videoEffects = buildList {
+            if (sizes.size > 1 && outW > 0 && outH > 0)
+                add(Presentation.createForWidthAndHeight(outW / 2 * 2, outH / 2 * 2, Presentation.LAYOUT_SCALE_TO_FIT))
+            else if (targetHeight != null) add(Presentation.createForHeight(targetHeight))
+        }
 
         val items = segments.mapIndexed { i, f ->
             val effects = ArrayList<androidx.media3.common.Effect>(videoEffects)
@@ -241,7 +254,7 @@ class Exporter(private val context: Context) {
                     audioWavs.forEach { it.delete() }
                     worker.execute {
                         try {
-                            val uri = saveToGallery(outFile)
+                            val uri = deliver(outFile)
                             main.post { listener.onDone(uri) }
                         } catch (e: Exception) {
                             Log.e(TAG, "Speichern in der Galerie fehlgeschlagen", e)
@@ -313,6 +326,12 @@ class Exporter(private val context: Context) {
             }
         }
         return file
+    }
+
+    private fun deliver(file: File): Uri {
+        val target = saveTo ?: return saveToGallery(file)
+        if (!file.renameTo(target)) file.copyTo(target, overwrite = true)
+        return Uri.fromFile(target)
     }
 
     private fun saveToGallery(file: File): Uri {
