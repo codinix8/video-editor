@@ -10,11 +10,11 @@ import de.codinix.videoeditor.whisper.Caption
  * neuer Reihenfolge (fehlende Indizes = gelöscht). Alles außerhalb der behaltenen Segmente
  * fällt weg; innerhalb eines Segments verschiebt sich die Zeit um eine Konstante.
  */
-class TimelineRemap private constructor(private val spans: List<Span>) {
+class TimelineRemap private constructor(private val spans: List<Span>, private val oldTotal: Long) {
 
     private class Span(val oldStart: Long, val oldEnd: Long, val newStart: Long)
 
-    constructor(oldDurations: List<Long>, newOrder: List<Int>) : this(buildSpans(oldDurations, newOrder))
+    constructor(oldDurations: List<Long>, newOrder: List<Int>) : this(buildSpans(oldDurations, newOrder), oldDurations.sum())
 
     companion object {
         private fun buildSpans(oldDurations: List<Long>, newOrder: List<Int>): List<Span> {
@@ -42,8 +42,26 @@ class TimelineRemap private constructor(private val spans: List<Span>) {
                 newAcc += end - start; acc += d
                 sp
             }
-            return TimelineRemap(spans)
+            return TimelineRemap(spans, acc)
         }
+
+        /**
+         * Eine Vorlage von [lenMs] wird bei [atMs] eingeschoben. Normale Spuren (Overlay, Kachel) pausieren darin und
+         * laufen danach an derselben Stelle weiter; [continuous] (Hintergrundmusik) läuft durch, nur spätere
+         * Ereignisse verschieben sich.
+         */
+        fun insertGap(events: List<VideoOverlay.Event>, atMs: Long, lenMs: Long, continuous: Boolean): List<VideoOverlay.Event> {
+            if (continuous) return events.map { it.copy(atMs = shiftContinuous(it.atMs, atMs, lenMs)) }
+            val before = events.filter { it.atMs < atMs }
+            val after = events.filter { it.atMs >= atMs }.map { it.copy(atMs = it.atMs + lenMs) }
+            val state = before.lastOrNull()
+            if (state == null || !state.playing) return before + after
+            val resume = if (after.firstOrNull()?.atMs == atMs + lenMs) emptyList() else listOf(VideoOverlay.Event(atMs + lenMs, state.gain, true))
+            return before + VideoOverlay.Event(atMs, state.gain, false) + resume + after
+        }
+
+        /** Musik, die ganz am Anfang beginnt, beginnt auch vor einer vorangestellten Vorlage bei 0. */
+        fun shiftContinuous(ms: Long, atMs: Long, lenMs: Long): Long = if (ms > atMs || (ms == atMs && atMs > 0)) ms + lenMs else ms
 
         /** Quellposition zur Zeit [atMs] laut Protokoll (mit Sprüngen). */
         fun sourcePosAt(events: List<VideoOverlay.Event>, durationMs: Long, atMs: Long): Long {
@@ -109,6 +127,9 @@ class TimelineRemap private constructor(private val spans: List<Span>) {
             }
             if (len <= 0) continue
         }
+        // Aktuellen Stand am Ende erhalten (z. B. Vorlage steht hinten: Overlay läuft bei der nächsten Aufnahme weiter)
+        if (endMs == null && out.isNotEmpty() && out.last().playing != events.last().playing)
+            out.add(VideoOverlay.Event(totalMs, events.last().gain, events.last().playing, sourcePosAt(events, durationMs, oldTotal)))
         // Führende „inaktiv“-Einträge entfernen
         while (out.isNotEmpty() && !out.first().playing && out.first().gain == 0f) out.removeAt(0)
         return out

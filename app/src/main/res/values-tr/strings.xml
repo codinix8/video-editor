@@ -262,6 +262,7 @@
         <item>TikTok, Reels ve Shorts için platform kılavuzları</item>
         <item>5\'e kadar dışa aktarma yedeği</item>
         <item>Filigran yok</item>
+        <item>Tekrarlanan bölümler için 3 şablon</item>
     </string-array>
     <string name="export_watermark_note">Ücretsiz dışa aktarmalar küçük bir “Made with BabaCut” filigranı içerir ve 1080p ile sınırlıdır.</string>
     <string name="export_no_watermark">Filigransız dışa aktarma, 4K\'ya kadar</string>
@@ -342,4 +343,32 @@
     <string name="trim_delete_segment">Bu bölümü sil</string>
     <string name="segments_unreadable_title">Kayıt okunamıyor</string>
     <string name="segments_unreadable">Okunamayan kayıt sayısı: %1$d. Projeden kaldırıldılar. Geri kalanı değişmedi.</string>
+    <string name="templates_title">Şablonlar</string>
+    <string name="tool_templates">Şablon</string>
+    <string name="templates_short">3 kayda kadar sakla ve her videoya ekle</string>
+    <string name="templates_count">%1$d / %2$d kayıtlı</string>
+    <string name="templates_hint">Bir kez kaydet, örneğin “beni takip et”, ve her videoda kullan. Her biri en fazla 60 saniye.</string>
+    <string name="templates_none_yet">Henüz şablon yok. Kamera ekranında kaydet: Ayarlar → Şablonlar.</string>
+    <string name="templates_busy">Önce mevcut kaydı bitir veya sil.</string>
+    <string name="template_default_name">Şablon %1$d</string>
+    <string name="template_empty">Boş · kaydetmek için dokun</string>
+    <string name="template_name">Ad</string>
+    <string name="template_position">Otomatik ekle</string>
+    <string name="template_position_hint">Videoda yeterli bölüm yoksa şablon sona eklenir.</string>
+    <string name="template_preview">Önizle</string>
+    <string name="template_rerecord">Yeniden kaydet</string>
+    <string name="template_delete_msg">Şablon silinir. Onu içeren taslaklarda kalır.</string>
+    <string name="template_rec_status">%1$s · %2$s · en fazla 60 sn</string>
+    <string name="template_saved">Şablon kaydedildi</string>
+    <string name="template_no_music">Şablonlar fon müziği olmadan kaydedilir. Videonun müziği çalmaya devam eder.</string>
+    <string name="template_no_captions">Altyazılar şablonda değil, bitmiş videoda oluşturulur.</string>
+    <string name="template_insert_hint">Geçerli bölümün arkasına eklemek için dokun</string>
+    <string name="template_inserted">Şablon eklendi. Taşımak için çubukta basılı tut ve sürükle.</string>
+    <string-array name="template_positions">
+        <item>Kapalı</item>
+        <item>2. sırada</item>
+        <item>3. sırada</item>
+        <item>4. sırada</item>
+        <item>Sonda</item>
+    </string-array>
 </resources>

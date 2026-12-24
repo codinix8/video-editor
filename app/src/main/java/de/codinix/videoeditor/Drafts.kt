@@ -95,6 +95,22 @@ class DraftStore(private val context: Context) {
     /** Zuschnitt eines Segments: Startversatz in der Datei und Dateilänge (0 / = Dauer = ungekürzt). */
     data class Trim(val inMs: Long, val srcDurationMs: Long)
 
+    /** Segment aus einer Vorlage: Name für die Leiste und automatische Position (0 = von Hand gesetzt). */
+    data class TemplateRef(val name: String, val autoPos: Int)
+
+    /** Von Entwürfen benutzte Vorlagendateien; null, wenn ein Entwurf nicht lesbar ist (dann nichts aufräumen). */
+    fun usedTemplateFiles(): Set<String>? = try {
+        root.listFiles().orEmpty().map { File(it, "meta.json") }.filter { it.exists() }.flatMap { m ->
+            val a = JSONObject(m.readText()).getJSONArray("segments")
+            (0 until a.length()).map { a.getJSONObject(it).optString("shared") }.filter { it.isNotEmpty() }
+        }.toSet()
+    } catch (e: Exception) { null }
+
+    private fun segmentFile(dir: File, o: JSONObject): File =
+        o.optString("shared").takeIf { it.isNotEmpty() }?.let { File(TemplateStore.dir(context), it) } ?: File(dir, o.getString("file"))
+    private fun templateRef(o: JSONObject): TemplateRef? =
+        o.optString("template").takeIf { it.isNotEmpty() }?.let { TemplateRef(it, o.optInt("autoPos", 0)) }
+
     class Loaded(
         val segments: List<Pair<File, Long>>,
         val micGains: List<Float>,
@@ -108,7 +124,10 @@ class DraftStore(private val context: Context) {
         val reviewTexts: List<de.codinix.videoeditor.whisper.ReviewText> = emptyList(),
         val trims: List<Trim> = emptyList(),
         /** Background music loop (see MusicLoop.toJson), null = none. */
-        val music: JSONObject? = null
+        val music: JSONObject? = null,
+        val templates: List<TemplateRef?> = emptyList(),
+        /** Vorlagen wurden schon eingefügt (ältere Entwürfe: true, sie bleiben unverändert). */
+        val templatesApplied: Boolean = true
     )
 
     fun list(): List<Info> = root.listFiles()?.mapNotNull { dir ->
@@ -136,7 +155,9 @@ class DraftStore(private val context: Context) {
         micGains: List<Float> = emptyList(),
         auto: Boolean = false,
         trims: List<Trim> = emptyList(),
-        music: JSONObject? = null
+        music: JSONObject? = null,
+        templates: List<TemplateRef?> = emptyList(),
+        templatesApplied: Boolean = true
     ): Info {
         val id = System.currentTimeMillis().toString()
         val dir = File(root, id).apply { mkdirs() }
@@ -147,8 +168,12 @@ class DraftStore(private val context: Context) {
         val segArr = JSONArray()
         segments.forEachIndexed { i, (file, dur) ->
             val dest = File(dir, "seg_$i.mp4")
-            files.move(file, dest)
-            segArr.put(JSONObject().put("file", dest.name).put("durationMs", dur).put("micGain", (micGains.getOrNull(i) ?: 1f).toDouble())
+            val shared = TemplateStore.isTemplateFile(context, file)
+            if (!shared) files.move(file, dest)
+            segArr.put(JSONObject().apply {
+                if (shared) put("shared", file.name)
+                templates.getOrNull(i)?.let { put("template", it.name).put("autoPos", it.autoPos) }
+            }.put("file", dest.name).put("durationMs", dur).put("micGain", (micGains.getOrNull(i) ?: 1f).toDouble())
                 .put("inMs", trims.getOrNull(i)?.inMs ?: 0L).put("srcDurationMs", trims.getOrNull(i)?.srcDurationMs ?: dur))
         }
 
@@ -208,6 +233,7 @@ class DraftStore(private val context: Context) {
             .put("captionSettings", captionSettings.toJson())
             .put("reviewTexts", de.codinix.videoeditor.whisper.ReviewText.listToJson(reviewTexts))
             .put("auto", auto)
+            .put("templatesApplied", templatesApplied)
         if (mosaic != null) {
             val tileFiles = mosaic.tiles.mapIndexed { i, t ->
                 t.video?.let { v ->
@@ -223,7 +249,7 @@ class DraftStore(private val context: Context) {
             meta.put("mosaic", mosaic.toJson(tileFiles))
         }
         File(dir, "meta.json").writeText(meta.toString())
-        segments.firstOrNull()?.let { writeThumbnail(dir, File(dir, "seg_0.mp4"), it.second) }
+        segments.firstOrNull()?.let { writeThumbnail(dir, segmentFile(dir, segArr.getJSONObject(0)), it.second) }
 
         val dur = segments.sumOf { it.second }
         return Info(id, dir, id.toLong(), segments.size, dur)
@@ -248,8 +274,12 @@ class DraftStore(private val context: Context) {
             val src = File(o.getString("path"))
             if (!src.exists()) continue
             val dest = File(dir, "seg_$i.mp4")
-            if (!src.renameTo(dest)) { src.copyTo(dest, overwrite = true); src.delete() }
-            segArr.put(JSONObject().put("file", dest.name).put("durationMs", o.getLong("durationMs")).put("micGain", o.optDouble("micGain", 1.0))
+            val shared = TemplateStore.isTemplateFile(context, src)
+            if (!shared && !src.renameTo(dest)) { src.copyTo(dest, overwrite = true); src.delete() }
+            segArr.put(JSONObject().apply {
+                if (shared) put("shared", src.name)
+                templateRef(o)?.let { put("template", it.name).put("autoPos", it.autoPos) }
+            }.put("file", dest.name).put("durationMs", o.getLong("durationMs")).put("micGain", o.optDouble("micGain", 1.0))
                 .put("inMs", o.optLong("inMs", 0L)).put("srcDurationMs", o.optLong("srcDurationMs", o.getLong("durationMs"))))
         }
         if (segArr.length() == 0) { dir.deleteRecursively(); return null }
@@ -290,6 +320,7 @@ class DraftStore(private val context: Context) {
             .put("captions", session.optJSONArray("captions") ?: JSONArray())
             .put("captionSettings", session.optJSONObject("captionSettings") ?: JSONObject())
             .put("reviewTexts", session.optJSONArray("reviewTexts") ?: JSONArray())
+            .put("templatesApplied", session.optBoolean("templatesApplied", true))
         session.optJSONObject("mosaic")?.let { mj ->
             val tiles = mj.optJSONArray("tiles") ?: JSONArray()
             for (i in 0 until tiles.length()) {
@@ -309,7 +340,7 @@ class DraftStore(private val context: Context) {
         File(dir, "meta.json").writeText(meta.toString())
         if (segArr.length() > 0) {
             val first = segArr.getJSONObject(0)
-            writeThumbnail(dir, File(dir, first.getString("file")), first.getLong("durationMs"))
+            writeThumbnail(dir, segmentFile(dir, first), first.getLong("durationMs"))
         }
         var dur = 0L
         for (i in 0 until segArr.length()) dur += segArr.getJSONObject(i).getLong("durationMs")
@@ -325,11 +356,14 @@ class DraftStore(private val context: Context) {
         val segments = ArrayList<Pair<File, Long>>()
         val micGains = ArrayList<Float>()
         val trims = ArrayList<Trim>()
+        val templates = ArrayList<TemplateRef?>()
         for (i in 0 until segs.length()) {
             val o = segs.getJSONObject(i)
-            val src = File(info.dir, o.getString("file"))
-            val dest = File(targetDir, "seg_${System.currentTimeMillis()}_$i.mp4")
-            files.move(src, dest)
+            val src = segmentFile(info.dir, o)
+            val shared = TemplateStore.isTemplateFile(context, src)
+            val dest = if (shared) src else File(targetDir, "seg_${System.currentTimeMillis()}_$i.mp4")
+            if (!shared) files.move(src, dest)
+            templates.add(templateRef(o))
             segments.add(dest to o.getLong("durationMs"))
             micGains.add(o.optDouble("micGain", 1.0).toFloat())
             trims.add(Trim(o.optLong("inMs", 0L), o.optLong("srcDurationMs", o.getLong("durationMs"))))
@@ -397,7 +431,7 @@ class DraftStore(private val context: Context) {
             de.codinix.videoeditor.whisper.Caption.listFromJson(j.optJSONArray("captions")),
             de.codinix.videoeditor.whisper.CaptionSettings.fromJson(j.optJSONObject("captionSettings")), mosaic,
             de.codinix.videoeditor.whisper.ReviewText.listFromJson(j.optJSONArray("reviewTexts")), trims,
-            music = j.optJSONObject("music"))
+            music = j.optJSONObject("music"), templates = templates, templatesApplied = j.optBoolean("templatesApplied", true))
         delete(info)
         return loaded
         } catch (e: Exception) {

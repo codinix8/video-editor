@@ -187,10 +187,15 @@ object OverlayAudioRenderer {
 
         val wav = RandomAccessFile(out, "rw")
         wav.setLength(0); wav.write(ByteArray(44))
+        // Blöcke enden an jedem Zustandswechsel, sonst käme eine Pause bis zu 100 ms zu spät
+        val changes = tracks.flatMap { t -> t.timeline.map { it.fromMs * sr / 1000 } }.distinct().sorted()
+        var nextChange = 0
         try {
             var frame = 0L
             while (frame < totalFrames) {
-                val n = minOf(chunk.toLong(), totalFrames - frame).toInt()
+                while (nextChange < changes.size && changes[nextChange] <= frame) nextChange++
+                val untilChange = if (nextChange < changes.size) changes[nextChange] - frame else Long.MAX_VALUE
+                val n = minOf(chunk.toLong(), totalFrames - frame, untilChange).toInt()
                 java.util.Arrays.fill(mix, 0)
                 for (st in states) {
                     val seg = st.segAt(frame * 1000 / sr)

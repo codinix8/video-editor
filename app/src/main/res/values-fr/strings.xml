@@ -262,6 +262,7 @@
         <item>Repères pour TikTok, Reels et Shorts</item>
         <item>Jusqu\'à 5 sauvegardes d\'export</item>
         <item>Sans filigrane</item>
+        <item>3 modèles pour vos séquences récurrentes</item>
     </string-array>
     <string name="export_watermark_note">Les exports gratuits comportent un petit filigrane « Made with BabaCut » et sont limités à 1080p.</string>
     <string name="export_no_watermark">Export sans filigrane, jusqu\'en 4K</string>
@@ -342,4 +343,32 @@
     <string name="trim_delete_segment">Supprimer ce segment</string>
     <string name="segments_unreadable_title">Enregistrement illisible</string>
     <string name="segments_unreadable">Enregistrements illisibles : %1$d. Ils ont été retirés du projet. Le reste est inchangé.</string>
+    <string name="templates_title">Modèles</string>
+    <string name="tool_templates">Modèles</string>
+    <string name="templates_short">Enregistrez jusqu’à 3 séquences et insérez-les dans chaque vidéo</string>
+    <string name="templates_count">%1$d sur %2$d enregistrés</string>
+    <string name="templates_hint">Enregistrez une fois, par exemple « abonnez-vous », et réutilisez-le dans chaque vidéo. 60 secondes maximum chacun.</string>
+    <string name="templates_none_yet">Aucun modèle pour l’instant. À enregistrer depuis la caméra : Réglages → Modèles.</string>
+    <string name="templates_busy">Terminez ou supprimez d’abord l’enregistrement en cours.</string>
+    <string name="template_default_name">Modèle %1$d</string>
+    <string name="template_empty">Vide · toucher pour enregistrer</string>
+    <string name="template_name">Nom</string>
+    <string name="template_position">Insérer automatiquement</string>
+    <string name="template_position_hint">Si la vidéo a trop peu de segments, le modèle est placé à la fin.</string>
+    <string name="template_preview">Aperçu</string>
+    <string name="template_rerecord">Réenregistrer</string>
+    <string name="template_delete_msg">Le modèle sera supprimé. Les brouillons qui le contiennent le gardent.</string>
+    <string name="template_rec_status">%1$s · %2$s · 60 s max.</string>
+    <string name="template_saved">Modèle enregistré</string>
+    <string name="template_no_music">Les modèles sont enregistrés sans musique de fond. La musique de la vidéo continue.</string>
+    <string name="template_no_captions">Les sous-titres sont créés dans la vidéo finale, pas dans le modèle.</string>
+    <string name="template_insert_hint">Toucher pour l’insérer après le segment actuel</string>
+    <string name="template_inserted">Modèle inséré. Maintenez-le dans la barre et faites-le glisser.</string>
+    <string-array name="template_positions">
+        <item>Non</item>
+        <item>En 2e position</item>
+        <item>En 3e position</item>
+        <item>En 4e position</item>
+        <item>À la fin</item>
+    </string-array>
 </resources>

@@ -262,6 +262,7 @@
         <item>Platform guides for TikTok, Reels and Shorts</item>
         <item>Up to 5 export backups</item>
         <item>No watermark</item>
+        <item>3 templates for recurring sequences</item>
     </string-array>
     <string name="export_watermark_note">Free exports include a small “Made with BabaCut” watermark and are limited to 1080p.</string>
     <string name="export_no_watermark">Export without watermark, up to 4K</string>
@@ -342,4 +343,32 @@
     <string name="trim_delete_segment">Delete this segment</string>
     <string name="segments_unreadable_title">Recording not readable</string>
     <string name="segments_unreadable">Unreadable recordings: %1$d. They were removed from the project. The rest is unchanged.</string>
+    <string name="templates_title">Templates</string>
+    <string name="tool_templates">Templates</string>
+    <string name="templates_short">Save up to 3 recordings and insert them into every video</string>
+    <string name="templates_count">%1$d of %2$d saved</string>
+    <string name="templates_hint">Record sequences once, for example “please follow me”, and use them in every video. Up to 60 seconds each.</string>
+    <string name="templates_none_yet">No template saved yet. Record one on the camera screen: Settings → Templates.</string>
+    <string name="templates_busy">Finish or discard the current recording first.</string>
+    <string name="template_default_name">Template %1$d</string>
+    <string name="template_empty">Empty · tap to record</string>
+    <string name="template_name">Name</string>
+    <string name="template_position">Insert automatically</string>
+    <string name="template_position_hint">If a video has too few segments, the template goes to the end.</string>
+    <string name="template_preview">Preview</string>
+    <string name="template_rerecord">Record again</string>
+    <string name="template_delete_msg">The template is deleted. Drafts that already contain it keep it.</string>
+    <string name="template_rec_status">%1$s · %2$s · max. 60 s</string>
+    <string name="template_saved">Template saved</string>
+    <string name="template_no_music">Templates are recorded without background music. The music of the video plays through.</string>
+    <string name="template_no_captions">Captions are created in the finished video, not in the template.</string>
+    <string name="template_insert_hint">Tap to insert after the current segment</string>
+    <string name="template_inserted">Template inserted. Hold it in the bar and drag to move it.</string>
+    <string-array name="template_positions">
+        <item>Off</item>
+        <item>As 2nd segment</item>
+        <item>As 3rd segment</item>
+        <item>As 4th segment</item>
+        <item>At the end</item>
+    </string-array>
 </resources>

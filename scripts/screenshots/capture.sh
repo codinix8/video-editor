@@ -77,6 +77,29 @@ for L in $LOCALES; do
     fi
   fi
 done
+# Templates (Pro, English only): record one, place it 2nd, record two segments, the template must sit between them.
+# Pro is simulated the same way as the debug switch in the settings does it.
+taptext(){ dump; tapb "$(bounds "text=\"$1\"")" && { log "tap '$1'"; sleep 1; } || { log "text '$1' not found"; return 1; }; }
+if [[ " $LOCALES " == *" en "* ]]; then
+  adb shell cmd locale set-app-locales $PKG --locales en-US
+  adb shell am force-stop $PKG
+  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs; echo \"<map><boolean name=\\\"pro_debug_override\\\" value=\\\"true\\\" /></map>\" > shared_prefs/pro_prefs.xml'"
+  start
+  if tapid settingsButton && taptext "Templates"; then :; fi
+  # the section title and the row carry the same text; the row is the second hit
+  dump; grep -q 'text="Template 1"' /tmp/u.xml || { tapb "$(bounds 'text="Templates"' 2)"; sleep 1; }
+  shot en-07-templates
+  taptext "Template 1"; shot en-08-template-record 1
+  tapid recordButton && sleep 4; tapid recordButton; sleep 2
+  tapid finishButton && sleep 4; tapid reviewSaveButton; shot en-09-template-settings 3
+  taptext "Insert automatically" ; dump; grep -q 'text="As 2nd segment"' /tmp/u.xml || { tapb "$(bounds 'text="Insert automatically"' 2)"; sleep 1; }
+  taptext "As 2nd segment"; taptext "OK"
+  for n in 1 2; do tapid recordButton; sleep 5; tapid recordButton; sleep 2; done
+  tapid finishButton && shot en-10-template-review 6
+  tapid reviewSaveButton && shot en-11-template-export
+  adb shell "run-as $PKG cat files/work/session.json" > "$OUT/$TAG-template-session.json" 2>/dev/null
+  log "session: $(head -c 700 "$OUT/$TAG-template-session.json")"
+fi
 adb logcat -d > "$OUT/$TAG-logcat.txt" 2>&1 || true
 
 # a PNG only proves a capture happened; the uiautomator dump taken with it must also show the expected view
