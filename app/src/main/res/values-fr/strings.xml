@@ -366,9 +366,10 @@
     <string name="template_inserted">Modèle inséré. Maintenez-le dans la barre et faites-le glisser.</string>
     <string-array name="template_positions">
         <item>Non</item>
+        <item>Au début (intro)</item>
         <item>En 2e position</item>
         <item>En 3e position</item>
         <item>En 4e position</item>
-        <item>À la fin</item>
+        <item>À la fin (outro)</item>
     </string-array>
 </resources>

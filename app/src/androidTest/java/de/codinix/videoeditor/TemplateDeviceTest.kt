@@ -25,12 +25,12 @@ class TemplateDeviceTest {
         inst.context.assets.open(name).use { i -> f.outputStream().use { i.copyTo(it) } }
     }
 
-    private fun export(clips: List<Exporter.Clip>, height: Int?): File {
+    private fun export(clips: List<Exporter.Clip>, height: Int?, reference: Int = 0): File {
         val out = File(ctx.cacheDir, "tpl_out.mp4").apply { delete() }
         val done = CountDownLatch(1); var error: String? = null
         lateinit var ex: Exporter
         inst.runOnMainSync {
-            ex = Exporter(ctx).apply { saveTo = out; hasTemplates = true }
+            ex = Exporter(ctx).apply { saveTo = out; hasTemplates = true; referenceIndex = reference }
             ex.exportClips(clips, height, object : Exporter.Listener {
                 override fun onProgress(percent: Int) {}
                 override fun onDone(u: Uri) { done.countDown() }
@@ -58,6 +58,19 @@ class TemplateDeviceTest {
         Log.i("DeviceTest", "template corners=$seen duration=$ms expected=[0, 4, 0] 5000")
         assertEquals(listOf(0, 4, 0), seen)
         assertTrue("duration $ms", ms in 4850..5150)
+    }
+
+    @Test fun introDoesNotChangeTheVideoSize() {
+        val a = asset("black1.mp4", File(ctx.cacheDir, "tpl_a.mp4")); val t = asset("template_white.mp4", File(ctx.cacheDir, "tpl_t.mp4"))
+        val out = export(listOf(Exporter.Clip(t, 0, 1000), Exporter.Clip(a, 0, 2000)), null, reference = 1)
+        val r = MediaMetadataRetriever(); r.setDataSource(out.absolutePath)
+        val seen = listOf(500L, 2000L).map { ms ->
+            val bm = r.getFrameAtTime(ms * 1000, MediaMetadataRetriever.OPTION_CLOSEST)!!
+            Triple(bm.width, bm.height, listOf(6 to 6, 353 to 6, 6 to 633, 353 to 633).count { (x, y) -> Color.green(bm.getPixel(x, y)) > 150 })
+        }
+        r.release(); out.delete()
+        Log.i("DeviceTest", "intro=$seen expected=[(360, 640, 4), (360, 640, 0)]")
+        assertEquals(listOf(Triple(360, 640, 4), Triple(360, 640, 0)), seen)
     }
 
     @Test fun draftKeepsTemplateAndGarbageCollectionRespectsIt() {

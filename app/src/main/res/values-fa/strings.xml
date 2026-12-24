@@ -366,9 +366,10 @@
     <string name="template_inserted">الگو درج شد. برای جابه‌جایی، در نوار نگه دارید و بکشید.</string>
     <string-array name="template_positions">
         <item>خاموش</item>
+        <item>در آغاز (اینترو)</item>
         <item>بخش دوم</item>
         <item>بخش سوم</item>
         <item>بخش چهارم</item>
-        <item>در پایان</item>
+        <item>در پایان (اوترو)</item>
     </string-array>
 </resources>

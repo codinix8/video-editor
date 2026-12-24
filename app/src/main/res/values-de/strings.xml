@@ -366,9 +366,10 @@
     <string name="template_inserted">Vorlage eingefügt. Zum Verschieben in der Leiste halten und ziehen.</string>
     <string-array name="template_positions">
         <item>Aus</item>
+        <item>Am Anfang (Intro)</item>
         <item>An 2. Stelle</item>
         <item>An 3. Stelle</item>
         <item>An 4. Stelle</item>
-        <item>Am Ende</item>
+        <item>Am Ende (Outro)</item>
     </string-array>
 </resources>

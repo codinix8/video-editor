@@ -108,6 +108,12 @@ class DraftStore(private val context: Context) {
 
     private fun segmentFile(dir: File, o: JSONObject): File =
         o.optString("shared").takeIf { it.isNotEmpty() }?.let { File(TemplateStore.dir(context), it) } ?: File(dir, o.getString("file"))
+    /** Vorschaubild aus der ersten eigenen Aufnahme, sonst zeigten alle Entwürfe dasselbe Intro. */
+    private fun writeThumbnail(dir: File, segArr: JSONArray) {
+        val all = (0 until segArr.length()).map { segArr.getJSONObject(it) }
+        val o = all.firstOrNull { templateRef(it) == null } ?: all.firstOrNull() ?: return
+        writeThumbnail(dir, segmentFile(dir, o), o.getLong("durationMs"))
+    }
     private fun templateRef(o: JSONObject): TemplateRef? =
         o.optString("template").takeIf { it.isNotEmpty() }?.let { TemplateRef(it, o.optInt("autoPos", 0)) }
 
@@ -249,7 +255,7 @@ class DraftStore(private val context: Context) {
             meta.put("mosaic", mosaic.toJson(tileFiles))
         }
         File(dir, "meta.json").writeText(meta.toString())
-        segments.firstOrNull()?.let { writeThumbnail(dir, segmentFile(dir, segArr.getJSONObject(0)), it.second) }
+        writeThumbnail(dir, segArr)
 
         val dur = segments.sumOf { it.second }
         return Info(id, dir, id.toLong(), segments.size, dur)
@@ -339,8 +345,7 @@ class DraftStore(private val context: Context) {
         }
         File(dir, "meta.json").writeText(meta.toString())
         if (segArr.length() > 0) {
-            val first = segArr.getJSONObject(0)
-            writeThumbnail(dir, segmentFile(dir, first), first.getLong("durationMs"))
+            writeThumbnail(dir, segArr)
         }
         var dur = 0L
         for (i in 0 until segArr.length()) dur += segArr.getJSONObject(i).getLong("durationMs")

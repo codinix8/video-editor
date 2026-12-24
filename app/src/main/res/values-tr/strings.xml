@@ -366,9 +366,10 @@
     <string name="template_inserted">Şablon eklendi. Taşımak için çubukta basılı tut ve sürükle.</string>
     <string-array name="template_positions">
         <item>Kapalı</item>
+        <item>Başta (intro)</item>
         <item>2. sırada</item>
         <item>3. sırada</item>
         <item>4. sırada</item>
-        <item>Sonda</item>
+        <item>Sonda (outro)</item>
     </string-array>
 </resources>

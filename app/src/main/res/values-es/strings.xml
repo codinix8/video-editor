@@ -366,9 +366,10 @@
     <string name="template_inserted">Plantilla insertada. Mantén pulsada en la barra y arrastra para moverla.</string>
     <string-array name="template_positions">
         <item>No</item>
+        <item>Al principio (intro)</item>
         <item>En 2.ª posición</item>
         <item>En 3.ª posición</item>
         <item>En 4.ª posición</item>
-        <item>Al final</item>
+        <item>Al final (outro)</item>
     </string-array>
 </resources>

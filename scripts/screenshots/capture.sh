@@ -77,7 +77,7 @@ for L in $LOCALES; do
     fi
   fi
 done
-# Templates (Pro, English only): record one, place it 2nd, record two segments, the template must sit between them.
+# Templates (Pro, English only): record one, make it the intro, record two segments, the template must come first.
 # Pro is simulated the same way as the debug switch in the settings does it.
 taptext(){ dump; tapb "$(bounds "text=\"$1\"")" && { log "tap '$1'"; sleep 1; } || { log "text '$1' not found"; return 1; }; }
 if [[ " $LOCALES " == *" en "* ]]; then
@@ -92,8 +92,8 @@ if [[ " $LOCALES " == *" en "* ]]; then
   taptext "Template 1"; shot en-08-template-record 1
   tapid recordButton && sleep 4; tapid recordButton; sleep 2
   tapid finishButton && sleep 4; tapid reviewSaveButton; shot en-09-template-settings 3
-  taptext "Insert automatically" ; dump; grep -q 'text="As 2nd segment"' /tmp/u.xml || { tapb "$(bounds 'text="Insert automatically"' 2)"; sleep 1; }
-  taptext "As 2nd segment"; taptext "OK"
+  taptext "Insert automatically" ; dump; grep -q 'text="At the start (intro)"' /tmp/u.xml || { tapb "$(bounds 'text="Insert automatically"' 2)"; sleep 1; }
+  taptext "At the start (intro)"; taptext "OK"
   for n in 1 2; do tapid recordButton; sleep 5; tapid recordButton; sleep 2; done
   tapid finishButton && shot en-10-template-review 6
   tapid reviewSaveButton && shot en-11-template-export

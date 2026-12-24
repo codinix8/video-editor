@@ -22,6 +22,26 @@ class TemplateTest {
         assertEquals(listOf("1", "F", "K", "T"), TemplateStore.arrange(listOf("1"), listOf("T" to last, "K" to 4, "F" to 2)))
     }
 
+    @Test fun introComesFirstAndIsNotCounted() {
+        val first = TemplateStore.POS_FIRST
+        assertEquals(listOf("I", "1", "F", "2", "O"), TemplateStore.arrange(listOf("1", "2"), listOf("O" to last, "F" to 2, "I" to first)))
+        assertEquals(listOf("I", "1"), TemplateStore.arrange(listOf("1"), listOf("I" to first)))
+    }
+
+    @Test fun introMovesOverlaySoundButMusicStartsWithIt() {
+        assertEquals(listOf(Event(3000, 1f, true)), TimelineRemap.insertGap(listOf(Event(0, 1f, true)), 0, 3000, continuous = false))
+        val m = MusicLoop("a", "A", File("x"), 30_000, 0).apply { insertGap(0, 3000) }
+        assertEquals(0L, m.startOffsetMs)
+    }
+
+    @Test fun everyLanguageHasOneLabelPerPosition() {
+        val res = listOf("src/main/res", "app/src/main/res").map(::File).first { File(it, "values/strings.xml").isFile }
+        for (d in listOf("values", "values-de", "values-tr", "values-es", "values-fr", "values-fa", "values-ar")) {
+            val block = File(res, "$d/strings.xml").readText().substringAfter("name=\"template_positions\"").substringBefore("</string-array>")
+            assertEquals(d, TemplateStore.POSITIONS.size, block.split("<item>").size - 1)
+        }
+    }
+
     @Test fun samePosition_keepsSlotOrder() {
         assertEquals(listOf("1", "A", "B", "2"), TemplateStore.arrange(listOf("1", "2"), listOf("A" to 2, "B" to 2)))
     }

@@ -130,6 +130,8 @@ class Exporter(private val context: Context) {
     var saveTo: File? = null
     /** Mindestens ein Segment ist eine Vorlage aus einer anderen Aufnahme. */
     var hasTemplates = false
+    /** Segment, das die Ausgabegröße vorgibt: die erste eigene Aufnahme, nicht ein vorangestelltes Intro. */
+    var referenceIndex = 0
 
     /** Mikrofon-Lautstärke je Segment (Index wie [segments]); leer = überall 1. */
     var micGains: List<Float> = emptyList()
@@ -149,7 +151,7 @@ class Exporter(private val context: Context) {
         val outFile = File(context.cacheDir, "export_${System.currentTimeMillis()}.mp4")
         val anyTrim = segments.any { it.trimmed }
 
-        val info = VideoConcat.inspect(segments.first().file)
+        val info = VideoConcat.inspect((segments.getOrNull(referenceIndex) ?: segments.first()).file)
         // Sichtbare Höhe berücksichtigt die Rotation (Hochkant: Breite/Höhe vertauscht).
         val visibleHeight = if (info.rotation == 90 || info.rotation == 270) info.width else info.height
         val needsScale = targetHeight != null && targetHeight < visibleHeight
@@ -201,7 +203,7 @@ class Exporter(private val context: Context) {
         fun micProcessorsFor(i: Int) = gainProcessors(micGains.getOrNull(i) ?: micGain)
 
         // Ausgabegröße (aufrecht) für die Untertitel-Bitmaps
-        val info0 = VideoConcat.inspect(segments.first().file)
+        val info0 = VideoConcat.inspect((segments.getOrNull(referenceIndex) ?: segments.first()).file)
         val rot = info0.rotation == 90 || info0.rotation == 270
         val visW = if (rot) info0.height else info0.width
         val visH = if (rot) info0.width else info0.height

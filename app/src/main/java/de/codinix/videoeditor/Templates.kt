@@ -53,9 +53,10 @@ class TemplateStore(private val context: Context) {
         const val SLOTS = 3
         const val MAX_MS = 60_000L
         const val POS_OFF = 0
+        const val POS_FIRST = 1
         const val POS_LAST = -1
         /** Choices in the menu, same order as R.array.template_positions. */
-        val POSITIONS = listOf(POS_OFF, 2, 3, 4, POS_LAST)
+        val POSITIONS = listOf(POS_OFF, POS_FIRST, 2, 3, 4, POS_LAST)
 
         fun dir(ctx: Context): File = File(ctx.filesDir, "templates").also { it.mkdirs() }
         fun isTemplateFile(ctx: Context, f: File): Boolean = f.absoluteFile.parentFile == dir(ctx).absoluteFile
@@ -63,16 +64,17 @@ class TemplateStore(private val context: Context) {
         /**
          * Final order: every template of [auto] at its position (counted in the finished video, from 1). If the video
          * has too few segments the template goes to the end; [POS_LAST] always comes after everything else.
+         * [POS_FIRST] (intro) goes in front and is not counted, so "2nd" stays behind the first own segment.
          */
         fun <T> arrange(own: List<T>, auto: List<Pair<T, Int>>): List<T> {
             val out = own.toMutableList()
             var previous = -1
-            auto.filter { it.second > 0 }.sortedBy { it.second }.forEach { (item, pos) ->
+            auto.filter { it.second > POS_FIRST }.sortedBy { it.second }.forEach { (item, pos) ->
                 val at = maxOf(minOf(pos - 1, out.size), previous + 1)
                 out.add(at, item); previous = at
             }
             auto.filter { it.second == POS_LAST }.forEach { out.add(it.first) }
-            return out
+            return auto.filter { it.second == POS_FIRST }.map { it.first } + out
         }
     }
 }

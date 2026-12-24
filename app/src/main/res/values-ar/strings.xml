@@ -371,9 +371,10 @@
     <string name="template_inserted">تم إدراج القالب. اضغط مطولاً عليه في الشريط واسحبه لنقله.</string>
     <string-array name="template_positions">
         <item>إيقاف</item>
+        <item>في البداية (مقدمة)</item>
         <item>المقطع الثاني</item>
         <item>المقطع الثالث</item>
         <item>المقطع الرابع</item>
-        <item>في النهاية</item>
+        <item>في النهاية (خاتمة)</item>
     </string-array>
 </resources>

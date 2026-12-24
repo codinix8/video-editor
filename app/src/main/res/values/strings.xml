@@ -366,9 +366,10 @@
     <string name="template_inserted">Template inserted. Hold it in the bar and drag to move it.</string>
     <string-array name="template_positions">
         <item>Off</item>
+        <item>At the start (intro)</item>
         <item>As 2nd segment</item>
         <item>As 3rd segment</item>
         <item>As 4th segment</item>
-        <item>At the end</item>
+        <item>At the end (outro)</item>
     </string-array>
 </resources>

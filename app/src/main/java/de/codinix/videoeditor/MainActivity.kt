@@ -2639,6 +2639,8 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
     // ---------------------------------------------------------------- Vorlagen (vorab aufgenommene Sequenzen, Pro)
 
     private fun templateIndices(): Set<Int> = segments.indices.filter { segments[it].template != null }.toSet()
+    /** Erste eigene Aufnahme: gibt die Auflösung des fertigen Videos vor. */
+    private fun referenceSegment(): Int = segments.indexOfFirst { it.template == null }.coerceAtLeast(0)
     private fun templateName(slot: Int) = templates.get(slot)?.name ?: getString(R.string.template_default_name, slot + 1)
 
     /** Nicht mehr benutzte Vorlagendateien löschen (ersetzte oder gelöschte Vorlagen, die in keinem Projekt stecken). */
@@ -3508,7 +3510,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             } else exitReview()
             return
         }
-        val info = VideoConcat.inspect(segments.first().file)
+        val info = VideoConcat.inspect(segments[referenceSegment()].file)
         val recordedHeight = if (info.rotation == 90 || info.rotation == 270) info.width else info.height
         val totalSec = segments.sumOf { it.durationMs } / 1000.0
         var selectedIdxInit = 0
@@ -3591,6 +3593,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         ex.postOverlays = reviewTexts.map { it.spec() } + listOfNotNull(watermarkSpec())
         ex.micGains = segments.map { it.micGain }
         ex.hasTemplates = segments.any { it.template != null }
+        ex.referenceIndex = referenceSegment()
         exporter = ex
         val audioMix = allAudioMixes()
         val progressRes = if (audioMix.isEmpty() && segments.all { kotlin.math.abs(it.micGain - 1f) < 0.01f })
