@@ -25,6 +25,8 @@ object MusicLibrary {
     @Volatile var lastError: String? = null; private set
 
     fun dir(ctx: Context): File = File(ctx.filesDir, "music").also { it.mkdirs() }
+    /** Library tracks are shared by all projects: never move or delete them together with a project. */
+    fun isLibraryFile(ctx: Context, f: File): Boolean = f.absoluteFile.parentFile == dir(ctx).absoluteFile
     private fun indexFile(ctx: Context) = File(dir(ctx), "index.json")
     fun file(ctx: Context, t: Track): File = File(dir(ctx), t.file)
     fun isCached(ctx: Context, t: Track): Boolean = file(ctx, t).let { it.exists() && it.length() > 10_000 }

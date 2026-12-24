@@ -157,7 +157,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isFileReferenced(f: File): Boolean =
-        audioHistory.any { it.file == f } || (overlayStore.videoOverlay()?.file == f) || tileVideos().any { it.file == f }
+        MusicLibrary.isLibraryFile(this, f) || undoState?.history?.any { it.file == f } == true || audioHistory.any { it.file == f } || (overlayStore.videoOverlay()?.file == f) || tileVideos().any { it.file == f }
 
     // ---- Freistellung ----
     private val greenscreenActive: Boolean get() = overlayStore.videoOverlay()?.isBackground == true
@@ -261,7 +261,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val segmentDir by lazy { File(cacheDir, "segments").apply { mkdirs() } }
+    /**
+     * Arbeitsdateien des offenen Projekts (Segmente, Overlay-Videos, Sitzung). Bewusst nicht im cacheDir:
+     * den darf Android jederzeit leeren – auch während einer langen Aufnahme.
+     */
+    private val workDir by lazy { File(filesDir, "work").apply { mkdirs() } }
+    private val segmentDir by lazy { File(workDir, "segments").apply { mkdirs() } }
 
     private val requiredPermissions = buildList {
         add(Manifest.permission.CAMERA)
@@ -292,6 +297,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Aus dem Installer oder Store geöffnet und danach über das App-Symbol: Android legt sonst eine zweite
+        // Instanz obenauf, deren Start-Aufräumen dem laufenden Projekt die Segmente wegnimmt.
+        if (!isTaskRoot && intent?.action == android.content.Intent.ACTION_MAIN && intent.hasCategory(android.content.Intent.CATEGORY_LAUNCHER)) {
+            finish(); return
+        }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         // Android 15+ zeichnet unter Statusleiste, Kameraausschnitt und Navigationsleiste: Bedienelemente freihalten.
@@ -311,7 +321,7 @@ class MainActivity : AppCompatActivity() {
         prefetchCaptionModel()
         captionSettings = loadDefaultCaptionSettings()
         prefs.getString("default_quality", null)?.let { q -> preferredQuality = QUALITY_ORDER.firstOrNull { label(it) == q } }
-        cacheDir.listFiles()?.filter { it.name.startsWith("overlay_video_") || it.name.startsWith("export_") }
+        cacheDir.listFiles()?.filter { f -> f.isFile && listOf("overlay_video_", "tile_", "export_").any { f.name.startsWith(it) } }
             ?.forEach { it.delete() }
 
         compositor = CompositorProcessor(overlayStore)
@@ -662,7 +672,10 @@ class MainActivity : AppCompatActivity() {
         main.post { persistSession() }
         val durationMs = event.recordingStats.recordedDurationNanos / 1_000_000
         // Auch bei manchen "Fehlern" (z.B. App in den Hintergrund) ist die Datei brauchbar.
-        val usable = file.exists() && file.length() > 0 && durationMs > 200
+        // Die Länge allein genügt nicht: bricht die Aufnahme ab, fehlt der Datei womöglich das Inhaltsverzeichnis.
+        val usable = file.length() > 0 && durationMs > 200 && VideoConcat.isPlayable(file)
+        if (!usable || event.hasError()) CrashLog.note(this, "finalize error=${event.error} cause=${event.cause} usable=$usable " +
+            "durationMs=$durationMs bytes=${file.length()} ${file.name}")
         if (usable) {
             segments.add(Segment(file, durationMs, micGain))
         } else {
@@ -699,6 +712,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             main.removeCallbacks(disarmRunnable)
             deleteArmed = false
+            // Offenes "Rückgängig" zuerst abschließen, sonst holt es das hier gelöschte Segment ohne Datei zurück
+            main.removeCallbacks(undoExpire); undoExpire.run()
             segments.removeAt(segments.lastIndex).file.delete()
             trimAudioHistory(currentTotalMs())
             trimCaptions(currentTotalMs())
@@ -1163,7 +1178,7 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putBoolean("tips_shown", false).putBoolean("tip_headphones_shown", false).putInt("file_browser_hint_count", 0).apply(); showFirstRunTips()
         }
         sec.button(getString(R.string.settings_crash)) {
-            val rep = listOfNotNull(CrashLog.previous(this)?.let { CrashLog.localised(this, it) }, CrashLog.systemExits(this))
+            val rep = listOfNotNull(CrashLog.previous(this)?.let { CrashLog.localised(this, it) }, CrashLog.systemExits(this), CrashLog.notes(this))
                 .joinToString("\n\n––––––––\n\n").ifEmpty { null }
             if (rep == null) Toast.makeText(this, R.string.settings_no_crash, Toast.LENGTH_SHORT).show()
             else Sheet(this).setTitle(R.string.settings_crash)
@@ -1460,12 +1475,12 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             .show()
         bgExecutor.execute {
             try {
-                val raw = File(cacheDir, "tile_${System.currentTimeMillis()}_raw.mp4")
+                val raw = File(workDir, "tile_${System.currentTimeMillis()}_raw.mp4")
                 contentResolver.openInputStream(uri)?.use { input -> raw.outputStream().use { input.copyTo(it) } }
                     ?: throw UserFacingException(R.string.err_video_unreadable)
                 main.post {
                     if (Downscaler.transcodeReason(raw) != null) {
-                        val dest = File(cacheDir, "tile_${System.currentTimeMillis()}.mp4")
+                        val dest = File(workDir, "tile_${System.currentTimeMillis()}.mp4")
                         dialog.setMessage(getString(R.string.tile_video_downscale, 0))
                         Downscaler.run(this, raw, dest, 1080,
                             onProgress = { p -> dialog.setMessage(getString(R.string.tile_video_downscale, p)) },
@@ -1682,7 +1697,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             Toast.makeText(this, if (asBackground) R.string.greenscreen_conflict else R.string.only_one_video, Toast.LENGTH_LONG).show(); return
         }
         Toast.makeText(this, R.string.video_copying, Toast.LENGTH_SHORT).show()
-        val raw = File(cacheDir, "overlay_video_${System.currentTimeMillis()}_raw.mp4")
+        val raw = File(workDir, "overlay_video_${System.currentTimeMillis()}_raw.mp4")
         bgExecutor.execute {
             try {
                 contentResolver.openInputStream(uri)?.use { input -> raw.outputStream().use { input.copyTo(it) } }
@@ -1691,7 +1706,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 main.post {
                     if (reason != null) {
                         // Nicht H.264/1080p/30fps/SDR: einmalig umwandeln, sonst kann der Decoder neben der Kamera streiken
-                        val dest = File(cacheDir, "overlay_video_${System.currentTimeMillis()}.mp4")
+                        val dest = File(workDir, "overlay_video_${System.currentTimeMillis()}.mp4")
                         val dialog: AlertDialog = MaterialAlertDialogBuilder(this).setTitle(R.string.add_video)
                             .setMessage(getString(R.string.video_transcode, reason, 0)).setCancelable(false).show()
                         Downscaler.run(this, raw, dest, 1080,
@@ -2988,7 +3003,26 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
 
     // ---------------------------------------------------------------- Review
 
+    /** Segmente, deren Datei fehlt oder nicht lesbar ist. */
+    private fun unreadableSegments(): List<Int> = segments.indices.filter { !VideoConcat.isPlayable(segments[it].file) }
+
+    /** Meldet unlesbare Segmente. Ist kein lesbares übrig, wird das Projekt geleert; Ergebnis: geht es weiter? */
+    private fun reportUnreadable(bad: List<Int>): Boolean {
+        bad.forEach { i -> val f = segments[i].file
+            CrashLog.note(this, "unreadable segment ${i + 1}/${segments.size} exists=${f.exists()} bytes=${f.length()} durationMs=${segments[i].durationMs} ${f.name}") }
+        Sheet(this).setTitle(getString(R.string.segments_unreadable_title))
+            .setMessage(getString(R.string.segments_unreadable, bad.size)).setPositiveButton(R.string.ok, null).show()
+        if (bad.size < segments.size) return true
+        main.removeCallbacks(undoExpire); undoExpire.run()
+        segments.clear(); captions.clear(); reviewTexts.clear()
+        trimAudioHistory(0)
+        persistSession()
+        return false
+    }
+
     private fun enterReview() {
+        val bad = unreadableSegments()
+        if (bad.isNotEmpty() && !reportUnreadable(bad)) { refreshUi(); return }
         inReview = true
         cameraProvider?.unbindAll()          // Kamera freigeben, spart Akku und Decoder
         overlayPlayer?.stop()                // Puffer des Vorschau-Overlay-Players freigeben
@@ -3001,11 +3035,11 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         refreshCaptionUi()
         binding.review.captionView.onSettingsChanged = { persistSession(); saveDefaultCaptionSettings() }
         binding.review.captionView.onEditRequested = { idx -> showCaptionEditor(idx) }
-        buildPlayer()
+        if (bad.isEmpty()) buildPlayer() else applySegmentOrder(segments.indices.filter { it !in bad })
         if (prefs.getBoolean("captions_auto", false) && captions.isEmpty() && !transcribing) {
             main.postDelayed({ if (inReview) startTranscription(prefs.getString("captions_lang", null)) }, 300)
         }
-        main.post(playbackTicker)
+        main.removeCallbacks(playbackTicker); main.post(playbackTicker)
     }
 
     private fun buildPlayer() {
@@ -3174,6 +3208,14 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         if (segments.isEmpty()) return
         disarmDelete()
         player?.pause()
+        val bad = unreadableSegments()
+        if (bad.isNotEmpty()) {
+            if (reportUnreadable(bad)) {
+                main.removeCallbacks(undoExpire); undoExpire.run()
+                applySegmentOrder(segments.indices.filter { it !in bad })
+            } else exitReview()
+            return
+        }
         val info = VideoConcat.inspect(segments.first().file)
         val recordedHeight = if (info.rotation == 90 || info.rotation == 270) info.width else info.height
         val totalSec = segments.sumOf { it.durationMs } / 1000.0
@@ -3260,7 +3302,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         val audioMix = allAudioMixes()
         val progressRes = if (audioMix.isEmpty() && segments.all { kotlin.math.abs(it.micGain - 1f) < 0.01f })
             R.string.export_running else R.string.export_running_mix
-        ex.exportClips(segments.map { it.clip() }, targetHeight, object : Exporter.Listener {
+        val listener = object : Exporter.Listener {
             override fun onProgress(percent: Int) {
                 dialog.setMessage(getString(progressRes, percent))
             }
@@ -3274,7 +3316,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 } else {
                     segments.forEach { it.file.delete() }
                     segments.clear()
-                    audioHistory.forEach { it.file.delete() }
+                    audioHistory.forEach { if (!MusicLibrary.isLibraryFile(this@MainActivity, it.file)) it.file.delete() }
                     audioHistory.clear()
                     captions.clear()
                     reviewTexts.clear()
@@ -3302,7 +3344,13 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                     .setPositiveButton(R.string.ok, null)
                     .show()
             }
-        }, audioMix, micGain)
+        }
+        try { ex.exportClips(segments.map { it.clip() }, targetHeight, listener, audioMix, micGain) }
+        catch (e: Exception) {
+            Log.e(TAG, "Export starten fehlgeschlagen", e)
+            CrashLog.note(this, "export start failed: $e")
+            listener.onError(errorText(e, R.string.err_save_failed))
+        }
     }
 
     private fun shareVideo(uri: Uri) {
@@ -3322,7 +3370,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 activeRecording?.stop(); activeRecording = null
                 segments.forEach { it.file.delete() }
                 segments.clear()
-                audioHistory.forEach { it.file.delete() }
+                audioHistory.forEach { if (!MusicLibrary.isLibraryFile(this@MainActivity, it.file)) it.file.delete() }
                 audioHistory.clear()
                 captions.clear()
                 reviewTexts.clear()
@@ -3339,8 +3387,8 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
 
     // ---------------------------------------------------------------- Absturzschutz
 
-    private val sessionFile by lazy { File(cacheDir, "session.json") }
-    private val sessionImgDir by lazy { File(cacheDir, "session_img").apply { mkdirs() } }
+    private val sessionFile by lazy { File(workDir, "session.json") }
+    private val sessionImgDir by lazy { File(workDir, "session_img").apply { mkdirs() } }
 
     /**
      * Schreibt den Arbeitsstand (Segmente, Overlays, Kameraeinstellung) in eine Datei.
@@ -3417,14 +3465,18 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
 
     private fun recoverSessionIfAny() {
         try {
-            if (sessionFile.exists()) {
-                val info = drafts.recoverFromSession(org.json.JSONObject(sessionFile.readText()))
+            // bis 1.3.2 lag die Sitzung im cacheDir
+            val source = listOf(sessionFile, File(cacheDir, "session.json")).firstOrNull { it.exists() }
+            if (source != null) {
+                val info = drafts.recoverFromSession(org.json.JSONObject(source.readText()))
                 if (info != null) Toast.makeText(this, R.string.recovered, Toast.LENGTH_LONG).show()
             }
         } catch (e: Exception) { Log.w(TAG, "Wiederherstellung fehlgeschlagen", e) }
         clearSession()
         // Was jetzt noch herumliegt, gehört niemandem mehr
-        segmentDir.listFiles()?.forEach { it.delete() }
+        workDir.walkBottomUp().filter { it.isFile }.forEach { it.delete() }
+        listOf("segments", "session_img", "overlay_videos").forEach { File(cacheDir, it).deleteRecursively() }
+        File(cacheDir, "session.json").delete()
     }
 
     private fun showCrashReportIfAny() {
@@ -3486,9 +3538,9 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 musicLoop?.toJson()
             )
             captions.clear(); reviewTexts.clear()
+            segments.clear()   // vor allem anderen: die Dateien liegen jetzt im Entwurf
             setMusic(null, record = false)
             resetMosaic()
-            segments.clear()
             audioHistory.clear()
             // Dateien der Video-Overlays wurden in den Entwurf verschoben – nur Player/Textur freigeben
             overlayStore.items.filterIsInstance<VideoOverlay>().forEach {
@@ -3753,6 +3805,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
 
     override fun onDestroy() {
         super.onDestroy()
+        if (!::compositor.isInitialized) return   // doppelte Instanz, siehe onCreate
         main.removeCallbacks(playbackTicker)
         player?.release(); player = null
         reviewOverlayPlayer?.release(); reviewOverlayPlayer = null

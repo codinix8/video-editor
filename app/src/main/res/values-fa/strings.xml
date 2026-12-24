@@ -340,4 +340,6 @@
     <string name="music_later_hint">برای ادامهٔ ضبط اعمال می‌شود. برای کل ویدیو: صدا در بازبینی.</string>
     <string name="sound_track_music">موسیقی: %1$s</string>
     <string name="trim_delete_segment">حذف این بخش</string>
+    <string name="segments_unreadable_title">ضبط قابل خواندن نیست</string>
+    <string name="segments_unreadable">تعداد ضبط‌های غیرقابل خواندن: %1$d. از پروژه حذف شدند. بقیه بدون تغییر است.</string>
 </resources>

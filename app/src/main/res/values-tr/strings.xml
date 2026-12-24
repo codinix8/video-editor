@@ -340,4 +340,6 @@
     <string name="music_later_hint">Kaydın kalanı için geçerli. Tüm video için: İncelemede Ses.</string>
     <string name="sound_track_music">Müzik: %1$s</string>
     <string name="trim_delete_segment">Bu bölümü sil</string>
+    <string name="segments_unreadable_title">Kayıt okunamıyor</string>
+    <string name="segments_unreadable">Okunamayan kayıt sayısı: %1$d. Projeden kaldırıldılar. Geri kalanı değişmedi.</string>
 </resources>

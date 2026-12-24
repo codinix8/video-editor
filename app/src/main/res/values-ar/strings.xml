@@ -345,4 +345,6 @@
     <string name="music_later_hint">تسري على بقية التسجيل. للفيديو كله: الصوت في المراجعة.</string>
     <string name="sound_track_music">الموسيقى: %1$s</string>
     <string name="trim_delete_segment">حذف هذا المقطع</string>
+    <string name="segments_unreadable_title">التسجيل غير قابل للقراءة</string>
+    <string name="segments_unreadable">عدد التسجيلات غير القابلة للقراءة: %1$d. أُزيلت من المشروع. الباقي لم يتغير.</string>
 </resources>
