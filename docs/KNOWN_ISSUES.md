@@ -1,8 +1,13 @@
 # Known issues and risks – BabaCut
 
-- A `release-1.2.0-12` store build ("BabaCut 1.2.0 (Store-Build 12)", target `main`, 2026-12-05 21:02) is the newest
-  GitHub release although `main`'s `app/build.gradle.kts` is versionCode 85 / 1.1.6 and no commit in any reachable ref
-  or `v1.2.0` tag carries that version. Provenance unclear. #area/release #type/issue
+- `/media-manager-privacy` names "Operator: Codinix" but the site imprint (`docs/imprint.html`) is still a placeholder;
+  the Google OAuth verification may look at the operator's identity. Existing entry "Website imprint is a placeholder"
+  still applies. Tags: area/website, area/legal, type/issue
+
+- A `release-1.2.0-13` store build ("BabaCut 1.2.0 (Store-Build 13)", 2026-12-14 18:22) is the newest GitHub release
+  although `main`'s `app/build.gradle.kts` is versionCode 85 / 1.1.6 and no `v1.2.0` tag exists. Both `release-1.2.0-12`
+  (2026-12-05) and `-13` were built by `workflow_dispatch` of `release.yml` on branch `agent/design-1-2-0` (versionCode
+  87 / 1.2.0, commit 9a74190), which is not merged into `main`. #area/release #type/issue
 
 - Not in this repo: `scripts/check-doc-fold.mjs` (named by the hub as the acceptance check) and `docs/DOC-STANDARD.md`
   (the tag standard). Tag style was copied from the existing entries. #area/docs #type/issue

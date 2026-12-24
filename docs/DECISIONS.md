@@ -2,6 +2,11 @@
 
 Newest first. Entries before 2026-11-08 are reconstructed from HANDOVER.md, README and commit history.
 
+- 2026-12-23 – Media Manager pages are English only. Context: the earlier brief (5c2735f7) asked for a German
+  translation under the English text; the owner's later instruction with the text (K-2145) says "wörtlich, nur
+  Englisch". Choice: follow the later owner instruction; no German or Persian part. Who: video-editor-entwickler
+  (task 642129fa). Tags: area/website, type/decision
+
 - 2026-12-05 (schreiber, task fd7c0085): the fold writes curated knowledge into `KNOWLEDGE_PROJECT.md`, as
   `docs/changes/README.md` says; `KNOWLEDGE.md` stays the hub-generated extract. The brief's name "KNOWLEDGE" was read
   as this curated file.

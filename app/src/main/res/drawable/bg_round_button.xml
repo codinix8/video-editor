@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Glas-Material (Apple-Design-Konzept): dunkle Tönung, feine helle Kante -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="#66000000" />
+    <solid android:color="#8C1C1C20" />
+    <stroke android:width="0.5dp" android:color="#29FFFFFF" />
 </shape>

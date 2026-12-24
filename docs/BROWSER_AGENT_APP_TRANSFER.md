@@ -51,7 +51,7 @@ Teil B – Antrag im Quellkonto (zamannproducts@gmail.com)
    - Nutzer der App bleiben erhalten → zur Kenntnis nehmen.
    - Die App nutzt keine Google-APIs mit Cloud-Projekt-Bindung (kein Firebase, kein Maps-Key). Falls die Prüfliste
      danach fragt: „keine" / „nicht zutreffend".
-   - Tester-Listen, Store-Eintrag, Bewertungen werden mitgenommen → zur Kenntnis nehmen.
+   - Store-Eintrag und Bewertungen werden mitgenommen, Testgruppen nicht → zur Kenntnis nehmen.
 10. STOPP-PUNKT 1: Vor dem Klick auf „Übertragung beantragen" / „Senden" machst du einen Screenshot der
     Zusammenfassung, listest mir alle eingegebenen Werte im Chat auf und wartest auf mein „OK".
 11. Nach meinem OK: Antrag absenden. Notiere die angezeigte Bestätigung, Referenz-/Anfrage-ID und den angegebenen
@@ -70,7 +70,7 @@ Teil C – Nachkontrolle
 
 NICHT TUN
 - Keine Veröffentlichung, keinen Rollout, keine Preisänderung, keine Löschung, keine Änderung an Nutzern/Rollen.
-- Nicht das alte, geschlossene Konto „ZaPro" (ID 8905946649699387706, perxers@googlemail.com) verwenden.
+- Nicht das alte, geschlossene Konto „ZaPro" (ID 8905946649699387706) verwenden.
 - Keine Dateien hochladen.
 
 BERICHT

@@ -52,6 +52,23 @@ object OverlayAudioRenderer {
         } catch (e: Exception) { fresh }
     }
 
+    /** Drops the cached PCM of [src] (large; only worth keeping for sources that are mixed repeatedly). */
+    fun evict(src: File, cacheDir: File) {
+        val key = "${src.name}_${src.length()}"
+        File(cacheDir, "pcm_$key.raw").delete(); File(cacheDir, "pcm_$key.meta").delete()
+    }
+
+    /**
+     * Frames of silence to insert before a decoded buffer so that the PCM position matches its timestamp.
+     * Recordings can start late or contain gaps; without padding everything after a gap slides forward and
+     * captions run ahead of the picture. Deviations below 80 ms (codec delay, jitter) are left alone.
+     */
+    fun gapFrames(ptsUs: Long, framesWritten: Long, sampleRate: Int, durationUs: Long): Long {
+        if (ptsUs <= 0 || sampleRate <= 0 || (durationUs > 0 && ptsUs > durationUs)) return 0
+        val missing = ptsUs * sampleRate / 1_000_000 - framesWritten
+        return if (missing > sampleRate * 80L / 1000) missing else 0
+    }
+
     private fun decodeFresh(src: File, cacheDir: File): Decoded? {
         val extractor = MediaExtractor()
         extractor.setDataSource(src.absolutePath)
@@ -73,6 +90,8 @@ object OverlayAudioRenderer {
         val raf = RandomAccessFile(out, "rw")
         var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
+        var framesWritten = 0L
         val info = MediaCodec.BufferInfo()
         var inputDone = false
         var outputDone = false
@@ -105,7 +124,13 @@ object OverlayAudioRenderer {
                             buf.position(info.offset); buf.limit(info.offset + info.size)
                             val bytes = ByteArray(info.size)
                             buf.get(bytes)
+                            val bytesPerFrame = channels * 2
+                            var gap = gapFrames(info.presentationTimeUs, framesWritten, sampleRate, durationUs)
+                            framesWritten += gap
+                            val zeros = if (gap > 0) ByteArray(4096 * bytesPerFrame) else ByteArray(0)
+                            while (gap > 0) { val n = minOf(gap, 4096L).toInt(); raf.write(zeros, 0, n * bytesPerFrame); gap -= n }
                             raf.write(bytes)
+                            framesWritten += bytes.size / bytesPerFrame
                         }
                         codec.releaseOutputBuffer(oidx, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true

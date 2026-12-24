@@ -42,7 +42,7 @@ via [`docs/_config.yml`](_config.yml) (one glob `"*.md"`, no per-file list; new 
   7-day trial). Free tier limited to 1080p with watermark. No revenue yet – app is not in production.
 - **Stack:** Kotlin, CameraX, Media3 (Transformer/ExoPlayer), OpenGL ES 2 compositor, whisper.cpp (JNI, submodule
   v1.9.4, NDK 27), Play Billing 8. compile/targetSdk 36, minSdk 26, AGP 8.7.3, Java 17. ~34 Kotlin files;
-  `MainActivity.kt` ~3300 lines. Version 1.1.4 (versionCode 82, tag `v1.1.4`, 2026-11-10).
+  `MainActivity.kt` ~3300 lines. Version: the current one is in [HANDOVER.md](HANDOVER.md) "Current state" (on `main` 2026-12-21: versionCode 85 / 1.1.6; newest tag `v1.1.4`). The version in this summary is from 2026-11-08 and is not updated here.
 - **Run/build:** `./gradlew assembleDebug` (needs Android SDK, NDK 27.2.12479018, CMake 3.22.1, submodules).
 - **Deploy:** `build.yml` – every push to `main` builds a debug APK and a GitHub release `build-N`, except
   docs-only pushes (`paths-ignore: docs/**`, `**/*.md`; since 2026-11-09, task f075de7b).

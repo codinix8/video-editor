@@ -1,15 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Kamera-Metapher: weißer Ring, roter Kern; bei Aufnahme wird der Kern zum abgerundeten Quadrat -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true">
-        <shape android:shape="oval">
-            <solid android:color="@color/record_red" />
-            <stroke android:width="4dp" android:color="#FFFFFF" />
-        </shape>
+        <layer-list>
+            <item><shape android:shape="oval"><solid android:color="#00000000" /><stroke android:width="5dp" android:color="#F2FFFFFF" /></shape></item>
+            <item android:top="25dp" android:bottom="25dp" android:left="25dp" android:right="25dp">
+                <shape android:shape="rectangle"><solid android:color="@color/record_red" /><corners android:radius="9dp" /></shape>
+            </item>
+        </layer-list>
     </item>
     <item>
-        <shape android:shape="oval">
-            <solid android:color="#FFFFFF" />
-            <stroke android:width="4dp" android:color="@color/record_red" />
-        </shape>
+        <layer-list>
+            <item><shape android:shape="oval"><solid android:color="#00000000" /><stroke android:width="5dp" android:color="#F2FFFFFF" /></shape></item>
+            <item android:top="9dp" android:bottom="9dp" android:left="9dp" android:right="9dp">
+                <shape android:shape="oval"><solid android:color="@color/record_red" /></shape>
+            </item>
+        </layer-list>
     </item>
 </selector>

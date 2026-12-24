@@ -44,6 +44,35 @@ object CrashLog {
 
     fun previous(context: Context): String? = File(context.filesDir, "crash_prev.txt").takeIf { it.exists() }?.readText()
 
+    /**
+     * What Android itself recorded about our last process deaths (Android 11+): native crashes, freezes and
+     * out-of-memory kills never reach the Java handler above. Technical text for the developer, not localised.
+     */
+    fun systemExits(context: Context): String? {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return null
+        val names = mapOf(
+            android.app.ApplicationExitInfo.REASON_CRASH to "CRASH",
+            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE to "CRASH_NATIVE",
+            android.app.ApplicationExitInfo.REASON_ANR to "ANR",
+            android.app.ApplicationExitInfo.REASON_LOW_MEMORY to "LOW_MEMORY",
+            android.app.ApplicationExitInfo.REASON_SIGNALED to "SIGNALED",
+            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "EXCESSIVE_RESOURCE_USAGE",
+        )
+        return try {
+            val am = context.getSystemService(android.app.ActivityManager::class.java)
+            am.getHistoricalProcessExitReasons(null, 0, 16).filter { it.reason in names }.take(6).joinToString("\n\n") { x ->
+                val foreground = x.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+                val head = "${java.util.Date(x.timestamp)}\n${names[x.reason]} status=${x.status} foreground=$foreground " +
+                    "rss=${x.rss / 1024} MB\n${x.description ?: ""}"
+                val trace = if (x.reason != android.app.ApplicationExitInfo.REASON_ANR) "" else
+                    x.traceInputStream?.bufferedReader()?.use { it.readText() }?.let { t ->
+                        val i = t.indexOf("\"main\""); if (i >= 0) "\n" + t.substring(i).take(2500) else ""
+                    } ?: ""
+                head + trace
+            }.ifEmpty { null }
+        } catch (_: Exception) { null }
+    }
+
     /** Report with header labels in the app language; pass the activity context, not the application context. */
     fun localised(context: Context, report: String): String = CrashReportText.localise(report, mapOf(
         CrashReportText.TIME to context.getString(R.string.crash_label_time),

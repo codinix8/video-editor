@@ -44,7 +44,7 @@ class ReviewText(
 }
 
 @OptIn(UnstableApi::class)
-class PostOverlay(private val spec: PostOverlaySpec, private val frameW: Int, private val offsetUs: Long) : BitmapOverlay() {
+class PostOverlay(private val spec: PostOverlaySpec, private val frameW: Int) : BitmapOverlay() {
     private val empty = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
     private val scaled: Bitmap = run {
         val targetW = (spec.widthFrac * frameW).toInt().coerceAtLeast(2)
@@ -54,7 +54,7 @@ class PostOverlay(private val spec: PostOverlaySpec, private val frameW: Int, pr
     private var active = false
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
-        val ms = (presentationTimeUs + offsetUs) / 1000
+        val ms = presentationTimeUs / 1000   // Zeit im Gesamtvideo, siehe CaptionOverlay
         active = ms < spec.untilMs
         return if (active) scaled else empty
     }

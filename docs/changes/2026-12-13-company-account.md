@@ -18,8 +18,8 @@
   **ID 8813412734356128145**, owner `info@za-pro.com`. Developer name "ZaPro" was taken (old closed account
   8905946649699387706, closed 7.4.2024, never used – do not transfer anything there).
   Payment profile: the existing "ZaPro" profile was updated with D-U-N-S **314383270**; Google took name and
-  address from D&B → ZaPro UG (haftungsbeschränkt), Siedlerstr. 7, 68623 Lampertheim (replaces the old
-  Kettelerstr. address, also for Workspace invoices – owner decision). Organisation 1–10 people, website
+  address from D&B → ZaPro UG (haftungsbeschränkt), Siedlerstr. 7, 68623 Lampertheim (replaces the previous
+  address, also for Workspace invoices – owner decision). Organisation 1–10 people, website
   https://babacut.io, public e-mail `info@za-pro.com`, Google contact `support@babacut.io` (must differ from
   the account mail and match the website domain), language German. "About me" declares the existing
   Dev Team Z account (e-mail code verified) so the later transfer is not read as circumvention.
@@ -38,13 +38,17 @@
 - 17.12.: owner reports the new account is fully verified. Browser-agent runbook for the end-to-end transfer:
   `docs/BROWSER_AGENT_APP_TRANSFER.md` (German, owner fills in the 25 $ transaction ID).
 
+- 24.12.: transfer accepted by ZaPro UG, status "Pending" in Dev Team Z, app not visible in the target yet. The
+  target's bank account is still unverified. PR #77 merged (76a4d9a). No uploads until the transfer is complete.
+
 ## Roadmap
 - [x] Owner: identity verification submitted (15.12.), account verified (17.12.).
 - [ ] Transfer BabaCut (app ID 4974426727774548327) from Dev Team Z → ZaPro UG: Setup → App transfer,
       needs new account ID + 25 $ transaction ID; subscription `babacut_pro` moves with the app.
 - [ ] After the transfer: check payments profile/merchant settings in the new account (subscription payouts),
       update store contact/imprint, website imprint with company data.
-- [ ] Owner tests 86 (1.2.0) in the internal track → merge PR #77 → staged rollout 20 % → 100 %.
+- [ ] After the transfer: set up the internal test again in ZaPro UG and invite testers, upload 91 (1.3.2),
+      device test, staged rollout 20 % → 100 %.
 
 ## Decisions
 - 2026-12-13 (owner, chat): move BabaCut to a company account instead of changing the private account; address
@@ -71,10 +75,13 @@
 - Play App Signing: an APK from the GitHub release workflow is signed with the upload key, so installing it
   over the Store build breaks purchases/Pro; always test Store builds through the internal track.
 
+- App transfer: users, ratings, statistics and subscriptions move; test groups, promotions and bulk/payout reports do
+  not; orders from before stay in the old account (Play Console Help 6230247). The target account must accept first.
+- This repository is public: no private addresses, private mail accounts or phone numbers in the record.
+
 ## Known issues
-- Account 8813412734356128145 is not fully verified yet (identity, phone); publishing from it is blocked until
-  Google approves the documents (can take days).
-- The old closed account "ZaPro" (8905946649699387706) still exists under `perxers@googlemail.com`; avoid
+- Bank account in the ZaPro UG payments profile is unverified (24.12.); needed for subscription payouts.
+- The old closed account "ZaPro" (8905946649699387706) still exists under a private Google account of the owner; avoid
   logging the browser into it – it confused the Play Console account picker once.
 - babacut.io imprint page still has placeholders; must carry ZaPro UG (haftungsbeschränkt), Siedlerstr. 7,
   68623 Lampertheim before the public launch.
