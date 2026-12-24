@@ -211,7 +211,9 @@ object OverlayAudioRenderer {
                     }
                     val shorts = ByteBuffer.wrap(st.buf).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                     val g = Loudness.gain(seg.gain)
-                    val base = st.srcPos - startFrame   // Bruchteil-Offset relativ zum gelesenen Block
+                    // Nur der Bruchteil: startFrame ist schon in die Quelle zurückgefaltet, srcPos zählt über die Schleifen weiter.
+                    // (srcPos - startFrame zeigte ab dem 2. Durchlauf hinter den Block: ein fester Wert je 100 ms = Ticken.)
+                    val base = st.srcPos - st.srcPos.toLong()
                     val srcCh = st.srcCh
                     val maxIdx = need - 1
                     if (srcCh == 1) {
