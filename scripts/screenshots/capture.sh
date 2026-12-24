@@ -12,7 +12,7 @@
 # (list in screenshots/<tag>-missing.txt).
 set -u
 TAG=$1; SIZE=$2; DENS=$3; shift 3; LOCALES="$*"
-PKG=de.codinix.babacut
+PKG=de.codinix.babacut.test
 ACTIVITY=de.codinix.videoeditor.MainActivity
 APK=app/build/outputs/apk/debug/app-debug.apk
 OUT=screenshots; mkdir -p "$OUT"
