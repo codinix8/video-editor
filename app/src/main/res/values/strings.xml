@@ -340,4 +340,6 @@
     <string name="music_later_hint">Applies to the rest of the recording. For the whole video use Sound in the review.</string>
     <string name="sound_track_music">Music: %1$s</string>
     <string name="trim_delete_segment">Delete this segment</string>
+    <string name="segments_unreadable_title">Recording not readable</string>
+    <string name="segments_unreadable">Unreadable recordings: %1$d. They were removed from the project. The rest is unchanged.</string>
 </resources>

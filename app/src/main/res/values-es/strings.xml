@@ -340,4 +340,6 @@
     <string name="music_later_hint">Se aplica al resto de la grabación. Para todo el vídeo: Sonido en la revisión.</string>
     <string name="sound_track_music">Música: %1$s</string>
     <string name="trim_delete_segment">Eliminar este segmento</string>
+    <string name="segments_unreadable_title">Grabación no legible</string>
+    <string name="segments_unreadable">Grabaciones no legibles: %1$d. Se han quitado del proyecto. El resto no ha cambiado.</string>
 </resources>

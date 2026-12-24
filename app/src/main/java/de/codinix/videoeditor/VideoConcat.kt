@@ -51,6 +51,10 @@ object VideoConcat {
         }
     }
 
+    /** Existiert die Datei und enthält sie eine lesbare Videospur? Wirft nie. */
+    fun isPlayable(file: File): Boolean =
+        file.length() > 0 && try { inspect(file).videoFormat != null } catch (e: Exception) { Log.w(TAG, "nicht lesbar: ${file.name}", e); false }
+
     /** Prüft, ob alle Dateien kompatibel für das schnelle Zusammenfügen sind. */
     fun canFastConcat(files: List<File>): Boolean {
         if (files.isEmpty()) return false

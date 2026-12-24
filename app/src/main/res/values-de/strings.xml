@@ -340,4 +340,6 @@
     <string name="music_later_hint">Gilt für den Rest der Aufnahme. Für das ganze Video: Ton in der Review.</string>
     <string name="sound_track_music">Musik: %1$s</string>
     <string name="trim_delete_segment">Dieses Segment löschen</string>
+    <string name="segments_unreadable_title">Aufnahme nicht lesbar</string>
+    <string name="segments_unreadable">Nicht lesbare Aufnahmen: %1$d. Sie wurden aus dem Projekt entfernt. Der Rest ist unverändert.</string>
 </resources>

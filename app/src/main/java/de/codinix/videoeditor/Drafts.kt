@@ -16,7 +16,7 @@ import java.io.File
  * den privaten App-Speicher verschoben und kann später wieder geöffnet werden.
  * Dateien werden verschoben, nicht kopiert – 4K-Segmente sind groß.
  */
-class DraftStore(context: Context) {
+class DraftStore(private val context: Context) {
 
     private val root = File(context.filesDir, "drafts").apply { mkdirs() }
 
@@ -140,11 +140,14 @@ class DraftStore(context: Context) {
     ): Info {
         val id = System.currentTimeMillis().toString()
         val dir = File(root, id).apply { mkdirs() }
+        // Schlägt etwas fehl, kommen die Dateien zurück ins offene Projekt – sonst hinge es an verschobenen Segmenten.
+        val files = FileMoves(context)
+        try {
 
         val segArr = JSONArray()
         segments.forEachIndexed { i, (file, dur) ->
             val dest = File(dir, "seg_$i.mp4")
-            if (!file.renameTo(dest)) { file.copyTo(dest, overwrite = true); file.delete() }
+            files.move(file, dest)
             segArr.put(JSONObject().put("file", dest.name).put("durationMs", dur).put("micGain", (micGains.getOrNull(i) ?: 1f).toDouble())
                 .put("inMs", trims.getOrNull(i)?.inMs ?: 0L).put("srcDurationMs", trims.getOrNull(i)?.srcDurationMs ?: dur))
         }
@@ -171,7 +174,7 @@ class DraftStore(context: Context) {
                 }
                 is VideoOverlay -> {
                     val dest = File(dir, "overlay_$i.mp4")
-                    if (!o.file.renameTo(dest)) { o.file.copyTo(dest, overwrite = true); o.file.delete() }
+                    files.move(o.file, dest)
                     j.put("type", "video").put("file", dest.name)
                         .put("volume", o.volume.toDouble())
                         .put("startOffsetMs", o.startOffsetMs)
@@ -184,8 +187,9 @@ class DraftStore(context: Context) {
 
         val trArr = JSONArray()
         audioTracks.forEachIndexed { i, t ->
+            if (!files.available(t.file)) return@forEachIndexed   // fehlende Tonspur darf das Projekt nicht aufhalten
             val dest = File(dir, "audio_$i.mp4")
-            if (!t.file.renameTo(dest)) { t.file.copyTo(dest, overwrite = true); t.file.delete() }
+            files.move(t.file, dest)
             trArr.put(JSONObject().put("file", dest.name)
                 .put("startOffsetMs", t.startOffsetMs).put("endOffsetMs", t.endOffsetMs)
                 .put("volume", t.volume.toDouble()).put("durationMs", t.durationMs)
@@ -205,10 +209,10 @@ class DraftStore(context: Context) {
             .put("reviewTexts", de.codinix.videoeditor.whisper.ReviewText.listToJson(reviewTexts))
             .put("auto", auto)
         if (mosaic != null) {
-            val files = mosaic.tiles.mapIndexed { i, t ->
+            val tileFiles = mosaic.tiles.mapIndexed { i, t ->
                 t.video?.let { v ->
                     val dest = File(dir, "tile_$i.mp4")
-                    if (!v.file.renameTo(dest)) { v.file.copyTo(dest, overwrite = true); v.file.delete() }
+                    files.move(v.file, dest)
                     dest.name
                 } ?: t.bitmap?.let { b ->
                     val png = File(dir, "tile_$i.png")
@@ -216,13 +220,17 @@ class DraftStore(context: Context) {
                     png.name
                 }
             }
-            meta.put("mosaic", mosaic.toJson(files))
+            meta.put("mosaic", mosaic.toJson(tileFiles))
         }
         File(dir, "meta.json").writeText(meta.toString())
         segments.firstOrNull()?.let { writeThumbnail(dir, File(dir, "seg_0.mp4"), it.second) }
 
         val dur = segments.sumOf { it.second }
         return Info(id, dir, id.toLong(), segments.size, dur)
+        } catch (e: Exception) {
+            if (files.rollback()) dir.deleteRecursively()
+            throw e
+        }
     }
 
     /**
@@ -266,7 +274,8 @@ class DraftStore(context: Context) {
             val src = File(t.getString("path"))
             if (!src.exists()) continue
             val dest = File(dir, "audio_$i.mp4")
-            if (!src.renameTo(dest)) { src.copyTo(dest, overwrite = true); src.delete() }
+            if (MusicLibrary.isLibraryFile(context, src)) src.copyTo(dest, overwrite = true)
+            else if (!src.renameTo(dest)) { src.copyTo(dest, overwrite = true); src.delete() }
             val j = JSONObject(t.toString()); j.remove("path"); j.put("file", dest.name)
             trArr.put(j)
         }
@@ -310,6 +319,8 @@ class DraftStore(context: Context) {
     /** Verschiebt die Segmente nach [targetDir] und löscht den Entwurf anschließend. */
     fun load(info: Info, targetDir: File): Loaded {
         val j = JSONObject(File(info.dir, "meta.json").readText())
+        val files = FileMoves(context)
+        try {
         val segs = j.getJSONArray("segments")
         val segments = ArrayList<Pair<File, Long>>()
         val micGains = ArrayList<Float>()
@@ -318,7 +329,7 @@ class DraftStore(context: Context) {
             val o = segs.getJSONObject(i)
             val src = File(info.dir, o.getString("file"))
             val dest = File(targetDir, "seg_${System.currentTimeMillis()}_$i.mp4")
-            if (!src.renameTo(dest)) { src.copyTo(dest, overwrite = true) }
+            files.move(src, dest)
             segments.add(dest to o.getLong("durationMs"))
             micGains.add(o.optDouble("micGain", 1.0).toFloat())
             trims.add(Trim(o.optLong("inMs", 0L), o.optLong("srcDurationMs", o.getLong("durationMs"))))
@@ -342,8 +353,9 @@ class DraftStore(context: Context) {
             }
             val src = File(info.dir, o.getString("file"))
             if (o.optString("type", "image") == "video") {
+                if (!src.exists()) continue
                 val dest = File(targetDir.parentFile ?: targetDir, "overlay_video_${System.currentTimeMillis()}_$i.mp4")
-                if (!src.renameTo(dest)) src.copyTo(dest, overwrite = true)
+                files.move(src, dest)
                 val vo = VideoOverlay(Overlay.newId(), dest, cx, cy, w, rot,
                     volume = if (o.has("volume")) o.getDouble("volume").toFloat() else (if (o.optBoolean("soundOn", true)) 1f else 0f),
                     startOffsetMs = o.optLong("startOffsetMs", 0L))
@@ -364,7 +376,7 @@ class DraftStore(context: Context) {
             if (!src.exists()) continue
             val dest = File(targetDir.parentFile ?: targetDir, "overlay_videos/hist_${System.currentTimeMillis()}_$i.mp4")
             dest.parentFile?.mkdirs()
-            if (!src.renameTo(dest)) src.copyTo(dest, overwrite = true)
+            files.move(src, dest)
             tracks.add(AudioTrack(dest, t.getLong("startOffsetMs"), t.getLong("endOffsetMs"),
                 t.getDouble("volume").toFloat(), t.getLong("durationMs"), eventsFromJson(t.optJSONArray("events"))))
         }
@@ -376,7 +388,7 @@ class DraftStore(context: Context) {
                     if (!src.exists()) null else {
                         val dest = File(targetDir.parentFile ?: targetDir, "overlay_videos/tile_${System.currentTimeMillis()}_${name}")
                         dest.parentFile?.mkdirs()
-                        if (!src.renameTo(dest)) src.copyTo(dest, overwrite = true)
+                        files.move(src, dest)
                         dest
                     }
                 })
@@ -388,9 +400,41 @@ class DraftStore(context: Context) {
             music = j.optJSONObject("music"))
         delete(info)
         return loaded
+        } catch (e: Exception) {
+            files.rollback()   // Entwurf bleibt vollständig
+            throw e
+        }
     }
 
     fun delete(info: Info) {
         info.dir.deleteRecursively()
+    }
+}
+
+/** Moves project files and can undo it. Shared files (music library, one file used twice) are copied. */
+internal class FileMoves(private val context: Context) {
+    private val moved = LinkedHashMap<File, File>()
+
+    fun available(src: File): Boolean = src.exists() || moved.containsKey(src)
+
+    fun move(src: File, dest: File) {
+        val earlier = moved[src]
+        when {
+            earlier != null -> earlier.copyTo(dest, overwrite = true)
+            MusicLibrary.isLibraryFile(context, src) -> src.copyTo(dest, overwrite = true)
+            else -> {
+                if (!src.renameTo(dest)) { src.copyTo(dest, overwrite = true); src.delete() }
+                moved[src] = dest
+            }
+        }
+    }
+
+    /** Puts everything back. False if a file could not be returned; it then still exists at its new place. */
+    fun rollback(): Boolean {
+        var ok = true
+        moved.entries.toList().asReversed().forEach { (src, dest) ->
+            try { if (!dest.renameTo(src)) { dest.copyTo(src, overwrite = true); dest.delete() } } catch (_: Exception) { ok = false }
+        }
+        return ok
     }
 }
