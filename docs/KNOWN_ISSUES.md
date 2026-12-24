@@ -1,5 +1,9 @@
 # Known issues and risks – BabaCut
 
+- `/media-manager-privacy` names "Operator: Codinix" but the site imprint (`docs/imprint.html`) is still a placeholder;
+  the Google OAuth verification may look at the operator's identity. Existing entry "Website imprint is a placeholder"
+  still applies. Tags: area/website, area/legal, type/issue
+
 - A `release-1.2.0-13` store build ("BabaCut 1.2.0 (Store-Build 13)", 2026-12-14 18:22) is the newest GitHub release
   although `main`'s `app/build.gradle.kts` is versionCode 85 / 1.1.6 and no `v1.2.0` tag exists. Both `release-1.2.0-12`
   (2026-12-05) and `-13` were built by `workflow_dispatch` of `release.yml` on branch `agent/design-1-2-0` (versionCode
