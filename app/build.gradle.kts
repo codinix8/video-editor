@@ -12,9 +12,10 @@ android {
         applicationId = "de.codinix.babacut"
         minSdk = 26
         targetSdk = 36
-        versionCode = 85
-        versionName = "1.1.6"
+        versionCode = 91
+        versionName = "1.3.2"
         ndk { abiFilters += listOf("arm64-v8a") }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Fester Signaturschlüssel, damit jeder Build als Update über den vorherigen
@@ -110,4 +111,8 @@ dependencies {
 
     // JVM unit tests (app/src/test) for pure logic; run with ./gradlew testDebugUnitTest
     testImplementation("junit:junit:4.13.2")
+
+    // Device tests (app/src/androidTest): real export on an emulator, see .github/workflows/device-tests.yml
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

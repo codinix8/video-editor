@@ -103,6 +103,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Player für das Video-Overlay; läuft nur während der Aufnahme, immer stumm. */
     private var overlayPlayer: ExoPlayer? = null
+    /** Hintergrundmusik aus der Bibliothek (Schleife) und ihr Player (nur zum Mithören). */
+    private var musicLoop: MusicLoop? = null
+    private var musicPlayer: ExoPlayer? = null
     private val bgExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     /**
@@ -130,7 +133,10 @@ class MainActivity : AppCompatActivity() {
             ?: emptyList()
         val tiles = tileVideos().filter { it.soundOn && it.durationMs > 0 }
             .map { Exporter.AudioMix(it.file, it.startOffsetMs, it.durationMs, it.volume, timeline = it.rendererTimeline()) }
-        return past + current + tiles
+        val music = musicLoop?.takeIf { it.soundOn && it.durationMs > 0 }
+            ?.let { listOf(Exporter.AudioMix(it.file, it.startOffsetMs, it.durationMs, it.volume, timeline = it.rendererTimeline())) }
+            ?: emptyList()
+        return past + current + tiles + music
     }
 
     /** Nach dem Löschen von Segmenten: Spuren hinter dem neuen Ende verwerfen, Rest kürzen. */
@@ -143,6 +149,11 @@ class MainActivity : AppCompatActivity() {
         }
         overlayStore.videoOverlay()?.trimEvents(totalMs)
         tileVideos().forEach { it.trimEvents(totalMs) }
+        musicLoop?.let { m ->
+            m.trimEvents(totalMs)
+            if (totalMs < m.startOffsetMs) { m.startOffsetMs = totalMs; m.events.clear() }
+            musicPlayer?.let { p -> if (p.playbackState != Player.STATE_IDLE) p.seekTo(m.sourcePositionAt(totalMs)) }
+        }
     }
 
     private fun isFileReferenced(f: File): Boolean =
@@ -283,10 +294,18 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // Android 15+ zeichnet unter Statusleiste, Kameraausschnitt und Navigationsleiste: Bedienelemente freihalten.
+        // Auf älteren Versionen kommen hier Nullen an, dort ändert sich nichts.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val b = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
         // Kamera-App: Bildschirm bleibt an, sonst schaltet Android bei längeren Aufnahmen ab
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         CrashLog.install(applicationContext)
+        TempFiles.purgeAudio(cacheDir)
         showCrashReportIfAny()
         recoverSessionIfAny()
         prefetchCaptionModel()
@@ -325,6 +344,14 @@ class MainActivity : AppCompatActivity() {
         binding.mosaicButton.setOnClickListener { showMosaicDialog() }
         binding.filterButton.setOnClickListener { showFilterDialog() }
         binding.settingsButton.setOnClickListener { showSettings() }
+        binding.musicButton.setOnClickListener { showMusicSheet() }
+        MusicLibrary.loadCachedIndex(this)
+        bgExecutor.execute {
+            MusicLibrary.refreshIndex(this)
+            // Standardmusik vorab laden, damit die erste Aufnahme nicht wartet
+            if (prefs.getBoolean("music_auto", false)) MusicLibrary.track(prefs.getString("music_track", null))?.let { MusicLibrary.download(this, it) }
+        }
+        installPressFeedback(binding.root)
         pro.connect()
         refreshProMarks()
         if (!prefs.getBoolean("tips_shown", false)) { main.postDelayed({ showFirstRunTips() }, 1200) }
@@ -382,10 +409,10 @@ class MainActivity : AppCompatActivity() {
             previewSoundOn = !previewSoundOn
             binding.previewSoundButton.alpha = if (previewSoundOn) 1f else 0.5f
             onVideoPresenceChanged()
-            binding.previewSoundButton.setBackgroundResource(
-                if (previewSoundOn) R.drawable.bg_round_button_accent else R.drawable.bg_round_button)
+            setToolActive(binding.previewSoundButton, previewSoundOn)
             overlayStore.videoOverlay()?.let { o -> overlayPlayer?.volume = previewVolume(o) }
             tileVideos().forEach { v -> tilePlayers[v.id]?.volume = previewVolume(v) }
+            musicLoop?.let { m -> musicPlayer?.volume = musicPreviewVolume(m) }
             Toast.makeText(this, if (previewSoundOn) R.string.preview_sound_on else R.string.preview_sound_off,
                 Toast.LENGTH_LONG).show()
         }
@@ -571,6 +598,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, R.string.limit_reached, Toast.LENGTH_LONG).show(); return
             }
             checkFreeSpace()
+            if (segments.isEmpty()) ensureDefaultMusic()
         }
 
         activeRecording?.let {
@@ -591,6 +619,7 @@ class MainActivity : AppCompatActivity() {
                 is VideoRecordEvent.Start -> {
                     liveDurationMs = 0
                     overlayStore.videoOverlay()?.let { o -> if (o.playing) overlayPlayer?.let { resumeAt(it, o.sourcePositionAt(currentTotalMs())) } }
+                    musicLoop?.let { m -> if (m.playing) musicPlayer?.let { resumeAt(it, m.sourcePositionAt(currentTotalMs())) } }
                     setTileVideosPlaying(true)
                     refreshUi()
                 }
@@ -628,6 +657,7 @@ class MainActivity : AppCompatActivity() {
         val hitSizeLimit = event.error == VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED
         activeRecording = null
         overlayPlayer?.pause()
+        musicPlayer?.pause()
         setTileVideosPlaying(false)
         main.post { persistSession() }
         val durationMs = event.recordingStats.recordedDurationNanos / 1_000_000
@@ -854,6 +884,28 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- Einstellungen & Tipps
 
+    /** Werkzeugtaste aktiv (weiß gefüllt, dunkles Symbol) oder Glas. */
+    private fun setToolActive(btn: android.widget.ImageButton, on: Boolean) {
+        btn.setBackgroundResource(if (on) R.drawable.bg_round_button_accent else R.drawable.bg_round_button)
+        btn.imageTintList = android.content.res.ColorStateList.valueOf(if (on) 0xFF141414.toInt() else 0xFFFFFFFF.toInt())
+    }
+
+    /**
+     * Druckfeedback nach Apple-Regel: Taste schrumpft beim Berühren (touch-down) auf 97 % und federt
+     * beim Loslassen zurück. Wird auf alle Tasten der Aufnahme- und Review-Ansicht gelegt.
+     */
+    private fun installPressFeedback(root: android.view.View) {
+        if (root is android.view.ViewGroup) { for (i in 0 until root.childCount) installPressFeedback(root.getChildAt(i)); if (root !is android.widget.Button) return }
+        if (root !is android.widget.ImageButton && root !is android.widget.Button && !(root is android.widget.TextView && root.id == R.id.qualityButton)) return
+        root.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(90).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
+            }
+            false
+        }
+    }
+
     private var proSheet: android.app.Dialog? = null
 
     /** Pro-Schranke: true = frei. Sonst Pro-Seite öffnen. */
@@ -866,8 +918,8 @@ class MainActivity : AppCompatActivity() {
         val crown = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_crown)!!
         btn.foreground = android.graphics.drawable.LayerDrawable(arrayOf(crown)).apply {
             setLayerGravity(0, android.view.Gravity.TOP or android.view.Gravity.END)
-            setLayerSize(0, (16 * dp).toInt(), (16 * dp).toInt())
-            setLayerInset(0, 0, (2 * dp).toInt(), (2 * dp).toInt(), 0)
+            setLayerSize(0, (14 * dp).toInt(), (14 * dp).toInt())
+            setLayerInset(0, 0, 0, 0, 0)
         }
         btn.alpha = 0.6f
     }
@@ -892,59 +944,117 @@ class MainActivity : AppCompatActivity() {
             this.text = t; textSize = size; setTextColor(color); if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
             if (center) gravity = android.view.Gravity.CENTER
         }
+        // Kopf: Krone, ein Satz (beide Zustände)
+        box.addView(text("👑", 30f, 0xFFE4B85A.toInt(), center = true))
+        box.addView(text(getString(if (isPro) R.string.pro_active_short else R.string.pro_tagline), 14f, 0xFFB7CFCB.toInt(), center = true).apply { setPadding(0, (4 * dp).toInt(), 0, pad) })
         if (isPro) {
-            box.addView(text(getString(R.string.pro_active_title), 20f, 0xFFFFFFFF.toInt(), bold = true, center = true).apply { setPadding(0, pad, 0, pad / 2) })
-            box.addView(text(getString(R.string.pro_active_text), 14f, 0xFFB7CFCB.toInt(), center = true).apply { setPadding(0, 0, 0, pad) })
+            // Status-Karte: grüner Haken, "aktiv", ein Satz
+            box.addView(android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(pad, (14 * dp).toInt(), pad, (14 * dp).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0x1A34C759); cornerRadius = 16 * dp; setStroke((1.5f * dp).toInt(), Sheet.GREEN)
+                }
+                addView(text("✓", 20f, Sheet.GREEN, bold = true).apply { setPadding(0, 0, (12 * dp).toInt(), 0) })
+                addView(android.widget.LinearLayout(this@MainActivity).apply {
+                    orientation = android.widget.LinearLayout.VERTICAL
+                    addView(text(getString(R.string.pro_active_title), 16f, 0xFFFFFFFF.toInt(), bold = true))
+                    addView(text(getString(R.string.pro_active_text), 12.5f, 0xFFB7CFCB.toInt()))
+                }, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = (6 * dp).toInt() })
+        }
+        // Vorteile als Häkchen-Kacheln in zwei Spalten (beide Zustände)
+        run {
+            val benefits = resources.getStringArray(R.array.pro_benefits)
+            val grid = android.widget.GridLayout(this).apply { columnCount = 2 }
+            benefits.forEach { b ->
+                grid.addView(android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding((10 * dp).toInt(), (9 * dp).toInt(), (10 * dp).toInt(), (9 * dp).toInt())
+                    background = android.graphics.drawable.GradientDrawable().apply { setColor(Sheet.CARD); cornerRadius = 12 * dp }
+                    addView(text("✓", 14f, Sheet.GREEN, bold = true).apply { setPadding(0, 0, (8 * dp).toInt(), 0) })
+                    addView(text(b, 12.5f, 0xFFFFFFFF.toInt()))
+                }, android.widget.GridLayout.LayoutParams(android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f), android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)).apply {
+                    width = 0; setMargins((4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt(), (4 * dp).toInt())
+                })
+            }
+            box.addView(grid)
+        }
+        if (isPro) {
+            // Hauptknopf weiß: Abo verwalten (Play), darunter Wiederherstellen
             box.addView(android.widget.TextView(this).apply {
-                text = getString(R.string.pro_manage); textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); gravity = android.view.Gravity.CENTER
-                setPadding(pad, (13 * dp).toInt(), pad, (13 * dp).toInt())
-                background = android.graphics.drawable.GradientDrawable().apply { setColor(Sheet.CARD); cornerRadius = 12 * dp }
+                text = getString(R.string.pro_manage)
+                textSize = 17f; setTextColor(0xFF141414.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+                setPadding(0, (15 * dp).toInt(), 0, (15 * dp).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = 14 * dp }
                 setOnClickListener {
                     startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/account/subscriptions?sku=${Pro.SUB_ID}&package=$packageName")))
                 }
+            }, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (14 * dp).toInt() })
+            box.addView(android.widget.TextView(this).apply {
+                text = getString(R.string.pro_restore); textSize = 13f; setTextColor(0xFFB7CFCB.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+                setPadding(0, (10 * dp).toInt(), 0, 0); setOnClickListener { pro.refresh(); Toast.makeText(this@MainActivity, R.string.pro_restoring, Toast.LENGTH_SHORT).show() }
             })
         } else {
-            // Vorteile
-            val benefits = resources.getStringArray(R.array.pro_benefits)
-            benefits.forEach { b ->
-                box.addView(android.widget.LinearLayout(this).apply {
-                    orientation = android.widget.LinearLayout.HORIZONTAL; setPadding(0, (5 * dp).toInt(), 0, (5 * dp).toInt())
-                    addView(text("👑", 15f, 0xFFE4B85A.toInt()).apply { setPadding(0, 0, (10 * dp).toInt(), 0) })
-                    addView(text(b, 15f, 0xFFFFFFFF.toInt()))
-                })
-            }
-            // Preiskarten
+            // Pläne als Auswahl: Jahr vorausgewählt
             val plans = pro.plans()
             val yearly = plans.firstOrNull { it.planId == Pro.PLAN_YEARLY }
             val monthly = plans.firstOrNull { it.planId == Pro.PLAN_MONTHLY }
-            fun card(title: CharSequence, price: CharSequence, sub: CharSequence?, highlight: Boolean, onClick: () -> Unit) = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.VERTICAL
-                setPadding(pad, pad, pad, pad)
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(if (highlight) 0xFF3A1F2A.toInt() else Sheet.CARD); cornerRadius = 16 * dp
-                    setStroke((2 * dp).toInt(), if (highlight) Sheet.ACCENT else 0x33FFFFFF)
+            var chosen = if (yearly != null) Pro.PLAN_YEARLY else Pro.PLAN_MONTHLY
+            val planViews = ArrayList<Pair<String, android.view.View>>()
+            fun styleCard(v: android.view.View, selected: Boolean) {
+                v.background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (selected) 0x1AE4B85A else Sheet.CARD); cornerRadius = 16 * dp
+                    setStroke((1.5f * dp).toInt(), if (selected) 0xFFE4B85A.toInt() else 0x24FFFFFF)
                 }
-                addView(text(title, 16f, 0xFFFFFFFF.toInt(), bold = true))
-                addView(text(price, 22f, if (highlight) 0xFFE4B85A.toInt() else 0xFFFFFFFF.toInt(), bold = true).apply { setPadding(0, (4 * dp).toInt(), 0, 0) })
-                sub?.let { addView(text(it, 13f, 0xFFB7CFCB.toInt()).apply { setPadding(0, (4 * dp).toInt(), 0, 0) }) }
-                setOnClickListener { onClick() }
+                (v.findViewWithTag<android.view.View>("radio") as? android.widget.TextView)?.text = if (selected) "●" else "○"
             }
-            val lp = android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (12 * dp).toInt() }
+            fun card(planId: String, title: CharSequence, sub: CharSequence?, price: CharSequence, badge: CharSequence?): android.view.View {
+                val row = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(pad, (14 * dp).toInt(), pad, (14 * dp).toInt())
+                    addView(text("○", 18f, 0xFFE4B85A.toInt()).apply { tag = "radio"; setPadding(0, 0, (12 * dp).toInt(), 0) })
+                    addView(android.widget.LinearLayout(this@MainActivity).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
+                        addView(android.widget.LinearLayout(this@MainActivity).apply {
+                            orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                            addView(text(title, 16f, 0xFFFFFFFF.toInt(), bold = true))
+                            badge?.let { addView(text(it, 10f, 0xFF1A1400.toInt(), bold = true).apply {
+                                setPadding((8 * dp).toInt(), (2 * dp).toInt(), (8 * dp).toInt(), (2 * dp).toInt())
+                                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFE4B85A.toInt()); cornerRadius = 7 * dp }
+                                layoutParams = android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = (8 * dp).toInt() }
+                            }) }
+                        })
+                        sub?.let { addView(text(it, 12.5f, 0xFFB7CFCB.toInt())) }
+                    }, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(text(price, 17f, 0xFFFFFFFF.toInt(), bold = true).apply { fontFeatureSettings = "tnum" })
+                    setOnClickListener { chosen = planId; planViews.forEach { (id, v) -> styleCard(v, id == chosen) } }
+                }
+                planViews.add(planId to row); styleCard(row, planId == chosen)
+                return row
+            }
+            val lp = android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (10 * dp).toInt() }
             if (plans.isEmpty()) {
                 box.addView(text(if (pro.lastError != null) getString(R.string.pro_prices_error) else getString(R.string.pro_prices_loading), 14f, 0xFFB7CFCB.toInt(), center = true).apply { setPadding(0, pad, 0, pad) })
             } else {
                 yearly?.let { y ->
                     val sub = if (y.hasTrial) getString(R.string.pro_trial_then, y.trialDays, y.price) else getString(R.string.pro_per_year)
-                    box.addView(card(getString(R.string.pro_yearly), y.price + " / " + getString(R.string.pro_year), sub, true) { proJustBought = true; if (!pro.buy(this, Pro.PLAN_YEARLY)) Toast.makeText(this, R.string.pro_prices_error, Toast.LENGTH_SHORT).show() }, lp)
+                    box.addView(card(Pro.PLAN_YEARLY, getString(R.string.pro_yearly), sub, y.price, if (y.hasTrial) getString(R.string.pro_badge_trial, y.trialDays) else null), lp)
                 }
-                monthly?.let { m ->
-                    box.addView(card(getString(R.string.pro_monthly), m.price + " / " + getString(R.string.pro_month), getString(R.string.pro_cancel_anytime), false) { proJustBought = true; if (!pro.buy(this, Pro.PLAN_MONTHLY)) Toast.makeText(this, R.string.pro_prices_error, Toast.LENGTH_SHORT).show() }, lp)
-                }
+                monthly?.let { m -> box.addView(card(Pro.PLAN_MONTHLY, getString(R.string.pro_monthly), getString(R.string.pro_cancel_anytime), m.price, null), lp) }
+                // Hauptknopf weiß
+                box.addView(android.widget.TextView(this).apply {
+                    text = getString(if (yearly?.hasTrial == true) R.string.pro_cta_trial else R.string.pro_cta_buy)
+                    textSize = 17f; setTextColor(0xFF141414.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+                    setPadding(0, (15 * dp).toInt(), 0, (15 * dp).toInt())
+                    background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = 14 * dp }
+                    setOnClickListener { proJustBought = true; if (!pro.buy(this@MainActivity, chosen)) Toast.makeText(this@MainActivity, R.string.pro_prices_error, Toast.LENGTH_SHORT).show() }
+                }, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (14 * dp).toInt() })
             }
-            box.addView(text(getString(R.string.pro_terms), 11.5f, 0xFF8A8B96.toInt()).apply { setPadding(0, pad, 0, 0) })
+            box.addView(text(getString(R.string.pro_terms), 11f, 0xFF8A8B96.toInt(), center = true).apply { setPadding(0, (10 * dp).toInt(), 0, 0) })
             box.addView(android.widget.TextView(this).apply {
-                text = getString(R.string.pro_restore); textSize = 14f; setTextColor(0xFFE4B85A.toInt()); gravity = android.view.Gravity.CENTER
-                setPadding(0, pad, 0, 0); setOnClickListener { pro.refresh(); Toast.makeText(this@MainActivity, R.string.pro_restoring, Toast.LENGTH_SHORT).show() }
+                text = getString(R.string.pro_restore); textSize = 13f; setTextColor(0xFFB7CFCB.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+                setPadding(0, (10 * dp).toInt(), 0, 0); setOnClickListener { pro.refresh(); Toast.makeText(this@MainActivity, R.string.pro_restoring, Toast.LENGTH_SHORT).show() }
             })
         }
         proSheet = Sheet(this).setTitle(if (isPro) R.string.pro_title else R.string.pro_title_upsell).setView(box).show()
@@ -1001,6 +1111,24 @@ class MainActivity : AppCompatActivity() {
         }
         sec.switch(getString(R.string.preview_sound), previewSoundOn) { on -> if (on != previewSoundOn) binding.previewSoundButton.performClick() }
         val zones = resources.getStringArray(R.array.safe_zones)
+        // Hintergrundmusik: Standard für jede neue Aufnahme
+        sec.section(getString(R.string.settings_music))
+        sec.switch(getString(R.string.music_auto), prefs.getBoolean("music_auto", false), sub = getString(R.string.music_auto_hint)) { on ->
+            prefs.edit().putBoolean("music_auto", on).apply()
+            if (on) MusicLibrary.track(prefs.getString("music_track", null))?.let { t -> bgExecutor.execute { MusicLibrary.download(this, t) } }
+        }
+        val lib = MusicLibrary.tracks
+        if (lib.isEmpty()) sec.note(getString(if (MusicLibrary.lastError != null) R.string.music_library_error else R.string.music_library_loading))
+        else {
+            val names = lib.map { it.title }
+            val lockedIdx = if (isPro) emptySet() else lib.mapIndexedNotNull { i, t -> if (t.free) null else i }.toSet()
+            sec.choice(getString(R.string.music_default_track), names, lib.indexOfFirst { it.id == prefs.getString("music_track", null) }.coerceAtLeast(0),
+                locked = lockedIdx, onLocked = { showProSheet() }) { pos ->
+                prefs.edit().putString("music_track", lib[pos].id).apply()
+                bgExecutor.execute { MusicLibrary.download(this, lib[pos]) }
+            }
+        }
+        sec.slider(getString(R.string.music_volume), prefs.getInt("music_volume", 25), max = 200, onChange = {}, onRelease = { v -> prefs.edit().putInt("music_volume", v).apply() })
         sec.choice(getString(R.string.settings_safe_zone), zones.toList(), prefs.getInt("safe_zone", 0), sub = getString(R.string.safe_zone_hint),
             locked = if (isPro) emptySet() else setOf(1, 2, 3), onLocked = { showProSheet() }) { pos ->
             prefs.edit().putInt("safe_zone", pos).apply()
@@ -1035,7 +1163,8 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putBoolean("tips_shown", false).putBoolean("tip_headphones_shown", false).putInt("file_browser_hint_count", 0).apply(); showFirstRunTips()
         }
         sec.button(getString(R.string.settings_crash)) {
-            val rep = CrashLog.previous(this)?.let { CrashLog.localised(this, it) }
+            val rep = listOfNotNull(CrashLog.previous(this)?.let { CrashLog.localised(this, it) }, CrashLog.systemExits(this))
+                .joinToString("\n\n––––––––\n\n").ifEmpty { null }
             if (rep == null) Toast.makeText(this, R.string.settings_no_crash, Toast.LENGTH_SHORT).show()
             else Sheet(this).setTitle(R.string.settings_crash)
                 .setView(android.widget.TextView(this).apply { text = rep; textSize = 11f; typeface = android.graphics.Typeface.MONOSPACE; setTextIsSelectable(true); setTextColor(0xFFDDDDE2.toInt()) })
@@ -1095,7 +1224,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
     // ---------------------------------------------------------------- Farbfilter
 
     private fun updateFilterButton() {
-        binding.filterButton.setBackgroundResource(if (compositor.colorFilter != 0) R.drawable.bg_round_button_accent else R.drawable.bg_round_button)
+        setToolActive(binding.filterButton, compositor.colorFilter != 0)
     }
 
     /** Filter-Auswahl als Vorschaukarten; wirkt sofort in Vorschau und Aufnahme (auch mitten im Segment). */
@@ -1175,7 +1304,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             val t = mosaic.tiles[mosaic.selected]
             binding.tileCameraButton.alpha = if (t.kind == de.codinix.videoeditor.overlay.Mosaic.KIND_CAMERA) 0.4f else 1f
         }
-        binding.mosaicButton.setBackgroundResource(if (mosaicActive) R.drawable.bg_round_button_accent else R.drawable.bg_round_button)
+        setToolActive(binding.mosaicButton, mosaicActive)
     }
 
     private var mosaicPopup: android.widget.PopupWindow? = null
@@ -1485,7 +1614,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
     /** Kachel-Modus an/aus: Hintergrund-ID an den Renderer, Kamera-Kachel anlegen/entfernen, Knopf einfärben. */
     private fun applyGreenscreenState() {
         val on = greenscreenActive
-        binding.greenscreenButton.setBackgroundResource(if (on) R.drawable.bg_round_button_accent else R.drawable.bg_round_button)
+        setToolActive(binding.greenscreenButton, on)
         compositor.backgroundOverlayId = if (on) overlayStore.videoOverlay()!!.id else 0L
         if (on && overlayStore.cameraOverlay() == null) {
             overlayStore.add(de.codinix.videoeditor.overlay.CameraOverlay(Overlay.newId()))
@@ -1543,7 +1672,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         overlayStore.items.map { it.id }.forEach { removeOverlay(it) }
         overlayStore.clear()
         if (hadBg) { compositor.backgroundOverlayId = 0L
-            binding.greenscreenButton.setBackgroundResource(R.drawable.bg_round_button) }
+            setToolActive(binding.greenscreenButton, false) }
         updateOverlayButtons(null)
     }
 
@@ -1719,6 +1848,109 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
     }
 
     /** Kachel-Modus: Hintergrundvideo und Mikrofon in einem Dialog, klar beschriftet. */
+    // ---------------------------------------------------------------- Hintergrundmusik
+
+    /** Mithör-Lautstärke der Musik: nur mit eingeschaltetem Vorschau-Ton (Kopfhörer), sonst nähme das Mikrofon den Lautsprecher auf. */
+    private fun musicPreviewVolume(m: MusicLoop): Float =
+        if (previewSoundOn && m.playing) Loudness.gain(m.volume).coerceIn(0f, 1f) else 0f
+
+    /**
+     * Musik setzen oder entfernen. [record]: läuft die Aufnahme schon, bleibt die bisherige Musik als
+     * Historienspur (bis jetzt) erhalten und die neue beginnt ab jetzt – wie beim Tausch eines Video-Overlays.
+     */
+    private fun setMusic(loop: MusicLoop?, record: Boolean = true) {
+        val now = currentTotalMs()
+        musicLoop?.let { old ->
+            if (record && now > old.startOffsetMs && old.soundOn)
+                audioHistory.add(AudioTrackEntry(old.file, old.startOffsetMs, now, old.volume, old.durationMs, old.rendererTimeline()))
+        }
+        musicPlayer?.release(); musicPlayer = null
+        musicLoop = loop
+        if (loop != null) {
+            if (record) loop.startOffsetMs = now
+            val p = newLeanPlayer()
+            watchErrors(p, getString(R.string.music_title))
+            p.setMediaItem(MediaItem.fromUri(Uri.fromFile(loop.file)))
+            p.repeatMode = Player.REPEAT_MODE_ALL
+            p.volume = musicPreviewVolume(loop)
+            p.addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) {
+                    if (state == Player.STATE_READY && loop.durationMs <= 0) loop.durationMs = p.duration.coerceAtLeast(0)
+                }
+            })
+            p.prepare()
+            if (activeRecording != null && loop.playing) p.play()
+            musicPlayer = p
+        }
+        updateMusicButton()
+        persistSession()
+    }
+
+    /** Neue Aufnahme: voreingestellte Musik automatisch anlegen (Einstellungen → Hintergrundmusik). */
+    private fun ensureDefaultMusic() {
+        if (musicLoop != null || !prefs.getBoolean("music_auto", false)) return
+        val t = MusicLibrary.track(prefs.getString("music_track", null)) ?: return
+        if (!t.free && !isPro) return
+        if (!MusicLibrary.isCached(this, t)) { Toast.makeText(this, R.string.music_not_ready, Toast.LENGTH_SHORT).show(); bgExecutor.execute { MusicLibrary.download(this, t) }; return }
+        setMusic(MusicLoop(t.id, t.title, MusicLibrary.file(this, t), t.durationMs, 0L, prefs.getInt("music_volume", 25) / 100f), record = false)
+        if (!previewSoundOn) Toast.makeText(this, R.string.music_monitor_hint, Toast.LENGTH_LONG).show()
+    }
+
+    private fun updateMusicButton() {
+        val on = musicLoop?.soundOn == true
+        setToolActive(binding.musicButton, on)
+        binding.musicButton.contentDescription = getString(R.string.tool_music)
+    }
+
+    /** Musik-Blatt: Titel aus der Bibliothek (3 frei, Rest Pro), Lautstärke (live gilt ab jetzt), Aus. */
+    private fun showMusicSheet() {
+        val sec = Sections(this)
+        val lib = MusicLibrary.tracks
+        val current = musicLoop
+        sec.section(getString(R.string.music_title))
+        if (lib.isEmpty()) {
+            sec.note(getString(if (MusicLibrary.lastError != null) R.string.music_library_error else R.string.music_library_loading))
+            bgExecutor.execute { if (MusicLibrary.refreshIndex(this)) main.post { showMusicSheet() } }
+        }
+        val names = listOf(getString(R.string.music_none)) + lib.map { it.title }
+        val lockedIdx = if (isPro) emptySet() else lib.mapIndexedNotNull { i, t -> if (t.free) null else i + 1 }.toSet()
+        val selected = if (current == null) 0 else (lib.indexOfFirst { it.id == current.trackId } + 1).coerceAtLeast(0)
+        var dialog: com.google.android.material.bottomsheet.BottomSheetDialog? = null
+        sec.choice(getString(R.string.music_track), names, selected, locked = lockedIdx, onLocked = { showProSheet() }) { pos ->
+            if (pos == 0) { setMusic(null); dialog?.dismiss(); return@choice }
+            val t = lib[pos - 1]
+            if (current?.trackId == t.id) return@choice
+            val vol = current?.volume ?: (prefs.getInt("music_volume", 25) / 100f)
+            fun apply() {
+                setMusic(MusicLoop(t.id, t.title, MusicLibrary.file(this, t), t.durationMs, currentTotalMs(), vol))
+                if (!previewSoundOn) Toast.makeText(this, R.string.music_monitor_hint, Toast.LENGTH_LONG).show()
+                dialog?.dismiss(); showMusicSheet()
+            }
+            if (MusicLibrary.isCached(this, t)) apply() else {
+                val wait = MaterialAlertDialogBuilder(this).setTitle(R.string.music_title).setMessage(getString(R.string.music_downloading, 0)).setCancelable(false).show()
+                bgExecutor.execute {
+                    val ok = MusicLibrary.download(this, t) { p -> main.post { wait.setMessage(getString(R.string.music_downloading, p)) } }
+                    main.post { wait.dismiss(); if (ok) apply() else Toast.makeText(this, R.string.music_library_error, Toast.LENGTH_LONG).show() }
+                }
+            }
+        }
+        if (current != null) {
+            sec.slider(getString(R.string.music_volume), (current.volume * 100).toInt(), max = 200, onChange = { v ->
+                current.volume = v / 100f
+                if (activeRecording != null) current.addEvent(currentTotalMs(), current.volume, current.playing)
+                else if (current.events.isNotEmpty()) {
+                    val end = currentTotalMs()
+                    if (current.events.last().atMs >= end) current.events[current.events.lastIndex] = current.events.last().copy(gain = current.volume)
+                    else current.addEvent(end, current.volume, current.playing)
+                }
+                musicPlayer?.volume = musicPreviewVolume(current)
+            }, onRelease = { updateMusicButton(); persistSession() })
+            sec.note(getString(if (activeRecording != null) R.string.music_live_hint else R.string.music_later_hint))
+        }
+        sec.switch(getString(R.string.preview_sound), previewSoundOn, sub = getString(R.string.music_monitor_hint)) { on -> if (on != previewSoundOn) binding.previewSoundButton.performClick() }
+        dialog = Sheet(this).setTitle(R.string.music_title).setSections(sec).show()
+    }
+
     private fun showTileVolumeDialog(bg: VideoOverlay) {
         val pad = (16 * resources.displayMetrics.density).toInt()
         fun section(title: String, initial: Int, onChange: (Int) -> Unit): List<android.view.View> {
@@ -2212,7 +2444,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 var offsetMs = 0L
                 var frameOffset = 0
                 val totalFrames = pcm.size
-                segs.forEachIndexed { si, (_, durMs) ->
+                segs.forEachIndexed { si, (_, _, durMs) ->
                     val frames = (durMs * rate / 1000).toInt().coerceAtMost(totalFrames - frameOffset).coerceAtLeast(0)
                     if (frames > rate / 2) {   // unter 0,5 s lohnt keine Erkennung
                         val slice = pcm.copyOfRange(frameOffset, frameOffset + frames)
@@ -2234,7 +2466,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                     offsetMs += durMs
                 }
                 val boundaries = ArrayList<Long>(); var acc = 0L
-                segs.forEach { acc += it.second; boundaries.add(acc) }
+                segs.forEach { acc += it.third; boundaries.add(acc) }
                 val chunks = de.codinix.videoeditor.whisper.Caption.chunkSentences(
                     sentences, sentenceStarts = sentenceStarts, boundariesMs = boundaries.dropLast(1))
                 val result = object { val language = detected }
@@ -2258,6 +2490,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 }
             } finally {
                 engine?.close()
+                segs.forEach { OverlayAudioRenderer.evict(it.first, cacheDir) }
             }
         }
     }
@@ -2382,12 +2615,16 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         main.removeCallbacks(playbackTicker)
         reviewOverlayPlayer?.pause()
         val p = player ?: return
-        // Vorschau: ganze Datei, Griffposition folgt dem Finger
-        p.pause()
-        p.setMediaItem(MediaItem.fromUri(Uri.fromFile(seg.file)))
+        // Vorschau: ganze Datei, Griffposition folgt dem Finger. Der Player läuft kurz an, bis das erste
+        // Bild gerendert ist (sonst bleibt der Vorhang der PlayerView schwarz), und pausiert dann.
+        p.setMediaItem(MediaItem.fromUri(Uri.fromFile(seg.file)), if (focusEnd) seg.outMs else seg.inMs)
         p.repeatMode = Player.REPEAT_MODE_OFF
+        p.volume = 0f
         p.prepare()
-        p.seekTo(if (focusEnd) seg.outMs else seg.inMs)
+        p.playWhenReady = true
+        p.addListener(object : Player.Listener {
+            override fun onRenderedFirstFrame() { p.pause(); p.volume = 1f; p.removeListener(this) }
+        })
         binding.review.captionView.captions = emptyList()
 
         val dp = resources.displayMetrics.density; val pad = (16 * dp).toInt()
@@ -2412,7 +2649,11 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
 
         var previewPlaying = false
         bar.onDragStart = { p.pause(); previewPlaying = false }
-        bar.onChange = { i, o, which -> p.seekTo(if (which == 0) i else o); updateInfo() }
+        bar.onChange = { i, o, which ->
+            // Beim Ziehen pausiert spulen; falls noch kein Bild gerendert wurde, kurz stumm anlaufen lassen
+            p.seekTo(if (which == 0) i else o); updateInfo()
+            if (p.videoSize.height == 0) { p.volume = 0f; p.play(); main.postDelayed({ if (!previewPlaying) { p.pause(); p.volume = 1f } }, 120) }
+        }
         bar.onDragEnd = { i, o ->
             // Kurz anspielen: Anfang ab Schnitt, Ende die letzten 2 Sekunden bis zum Schnitt
             val from = if (p.currentPosition >= o - 10) (o - 2000).coerceAtLeast(i) else i
@@ -2444,7 +2685,15 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             main.removeCallbacks(stopAtOut)
             buildPlayer(); refreshCaptionUi(); main.post(playbackTicker)
         }
-        Sheet(this).setTitle(getString(R.string.trim_segment_label, idx + 1)).setView(box)
+        // Löschen direkt aus dem Kürzen-Fenster (Owner 23.12.): roter Textknopf unter dem Filmstreifen
+        var trimDialog: android.app.Dialog? = null
+        box.addView(android.widget.TextView(this).apply {
+            text = getString(R.string.trim_delete_segment); textSize = 14f; setTextColor(0xFFFF3B4E.toInt())
+            typeface = android.graphics.Typeface.DEFAULT_BOLD; gravity = android.view.Gravity.CENTER
+            val padV = (12 * resources.displayMetrics.density).toInt(); setPadding(0, padV, 0, 0)
+            setOnClickListener { trimDialog?.dismiss(); restoreReview(); confirmDeleteSegment(idx) }
+        })
+        trimDialog = Sheet(this).setTitle(getString(R.string.trim_segment_label, idx + 1)).setView(box)
             .setPositiveButton(R.string.trim_apply) { _, _ ->
                 main.removeCallbacks(stopAtOut)
                 if (bar.inMs != seg.inMs || bar.outMs != seg.outMs) {
@@ -2584,6 +2833,13 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             row(getString(R.string.sound_track_tile, i + 1), (gainAt(v.timeline(), segStart, v.volume) * 100).toInt()) { g ->
                 val ev = applyGainRange(v.timeline(), rangeFrom(), rangeTo(), g)
                 v.events.clear(); v.events.addAll(ev); if (wholeVideo) v.volume = g
+            }
+        }
+        // Hintergrundmusik
+        musicLoop?.let { m ->
+            row(getString(R.string.sound_track_music, m.title), (gainAt(m.timeline(), segStart, m.volume) * 100).toInt()) { g ->
+                val ev = applyGainRange(m.timeline(), rangeFrom(), rangeTo(), g)
+                m.events.clear(); m.events.addAll(ev); if (wholeVideo) m.volume = g
             }
         }
         // Historie (entfernte Videos)
@@ -2795,6 +3051,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         bgExecutor.execute {
             try {
                 val wav = File(cacheDir, "review_ovl_$gen.wav")
+                TempFiles.purgeReviewMixes(cacheDir)   // Player der vorigen Fassung ist oben schon freigegeben
                 if (!Exporter.renderMixWav(this, mixes, totalMs, wav)) {
                     main.post { reviewWaitingForAudio = false; player?.play() }
                     return@execute
@@ -2869,6 +3126,9 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         main.removeCallbacks(playbackTicker)
         player?.release(); player = null
         reviewOverlayPlayer?.release(); reviewOverlayPlayer = null
+        reviewWavGeneration++   // laufendes Rendern verwerfen
+        reviewWaitingForAudio = false
+        bgExecutor.execute { TempFiles.purgeReviewMixes(cacheDir) }
         binding.review.playerView.player = null
         binding.review.root.visibility = android.view.View.GONE
         binding.previewView.visibility = android.view.View.VISIBLE
@@ -3132,6 +3392,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             }) else null
             val root = org.json.JSONObject()
                 .put("segments", segs).put("overlays", ovs).put("audioTracks", tracks)
+                .put("music", musicLoop?.toJson() ?: org.json.JSONObject.NULL)
                 .put("colorFilter", compositor.colorFilter)
                 .put("mosaic", mosaicJson ?: org.json.JSONObject.NULL)
                 .put("captions", de.codinix.videoeditor.whisper.Caption.listToJson(captions))
@@ -3221,9 +3482,11 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
                 reviewTexts.toList(),
                 segments.map { it.micGain },
                 auto,
-                segments.map { DraftStore.Trim(it.inMs, it.srcDurationMs) }
+                segments.map { DraftStore.Trim(it.inMs, it.srcDurationMs) },
+                musicLoop?.toJson()
             )
             captions.clear(); reviewTexts.clear()
+            setMusic(null, record = false)
             resetMosaic()
             segments.clear()
             audioHistory.clear()
@@ -3234,7 +3497,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             }
             overlayStore.clear()
             compositor.backgroundOverlayId = 0L
-            binding.greenscreenButton.setBackgroundResource(R.drawable.bg_round_button)
+            setToolActive(binding.greenscreenButton, false)
             updateOverlayButtons(null)
             captionSettings = loadDefaultCaptionSettings()
             clearSession()
@@ -3388,6 +3651,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             overlayStore.videoOverlay()?.let { attachVideoOverlay(it) }
             applyGreenscreenState()
             updateOverlayButtons(null)
+            setMusic(MusicLoop.fromJson(loaded.music), record = false)
 
             // Kameraeinstellungen wiederherstellen, damit neue Segmente zu den alten passen
             lensFacing = loaded.lensFacing
@@ -3467,6 +3731,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         player?.pause()
         reviewOverlayPlayer?.pause()
         overlayPlayer?.pause()
+        musicPlayer?.pause()
         tilePlayers.values.forEach { it.pause() }
     }
 
@@ -3481,6 +3746,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
             tilePlayers.values.forEach { if (it.playbackState == Player.STATE_IDLE) it.prepare() }
             overlayStore.videoOverlay()?.let { o -> overlayPlayer?.seekTo(o.sourcePositionAt(currentTotalMs())) }
             syncTilePlayers()
+            musicLoop?.let { m -> musicPlayer?.let { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.seekTo(m.sourcePositionAt(currentTotalMs())) } }
         }
         if (inReview) { player?.play(); binding.review.playIcon.visibility = android.view.View.GONE }
     }
@@ -3492,6 +3758,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
         reviewOverlayPlayer?.release(); reviewOverlayPlayer = null
         exporter?.release()
         overlayPlayer?.release(); overlayPlayer = null
+        musicPlayer?.release(); musicPlayer = null
         tilePlayers.values.forEach { it.release() }; tilePlayers.clear()
         pro.release()
         compositor.release()
@@ -3502,7 +3769,7 @@ Apache License 2.0: Licensed under the Apache License, Version 2.0 (the "License
     companion object {
         private const val TAG = "VideoEditor"
         /** Gesamtlänge einer Aufnahme (Produktlimit, wie TikTok-Kurzvideos). */
-        const val MAX_TOTAL_MS = 5 * 60_000L
+        const val MAX_TOTAL_MS = 10 * 60_000L
         private val QUALITY_ORDER = listOf(Quality.UHD, Quality.FHD, Quality.HD, Quality.SD)
     }
 }

@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "tracks": [
+    {
+      "id": "sunrise",
+      "title": "Sunrise",
+      "durationSec": 26.667,
+      "file": "sunrise.ogg",
+      "free": true,
+      "bpm": 72,
+      "license": "Original BabaCut track (synthesised), royalty-free for BabaCut videos"
+    },
+    {
+      "id": "city-lights",
+      "title": "City Lights",
+      "durationSec": 22.857,
+      "file": "city-lights.ogg",
+      "free": true,
+      "bpm": 84,
+      "license": "Original BabaCut track (synthesised), royalty-free for BabaCut videos"
+    },
+    {
+      "id": "open-road",
+      "title": "Open Road",
+      "durationSec": 17.143,
+      "file": "open-road.ogg",
+      "free": true,
+      "bpm": 112,
+      "license": "Original BabaCut track (synthesised), royalty-free for BabaCut videos"
+    },
+    {
+      "id": "night-drive",
+      "title": "Night Drive",
+      "durationSec": 19.2,
+      "file": "night-drive.ogg",
+      "free": false,
+      "bpm": 100,
+      "license": "Original BabaCut track (synthesised), royalty-free for BabaCut videos"
+    },
+    {
+      "id": "calm-water",
+      "title": "Calm Water",
+      "durationSec": 32.0,
+      "file": "calm-water.ogg",
+      "free": false,
+      "bpm": 60,
+      "license": "Original BabaCut track (synthesised), royalty-free for BabaCut videos"
+    },
+    {
+      "id": "festival",
+      "title": "Festival",
+      "durationSec": 15.484,
+      "file": "festival.ogg",
+      "free": false,
+      "bpm": 124,
+      "license": "Original BabaCut track (synthesised), royalty-free for BabaCut videos"
+    }
+  ]
+}

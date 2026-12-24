@@ -68,7 +68,7 @@ class Sections(private val ctx: Context) {
         val sw = MaterialSwitch(ctx).apply {
             isChecked = checked
             thumbTintList = ColorStateList.valueOf(Color.WHITE)
-            trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Sheet.ACCENT, 0xFF4A4B55.toInt()))
+            trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Sheet.GREEN, 0x66787880))
             trackDecorationTintList = ColorStateList.valueOf(Color.TRANSPARENT)
             setOnCheckedChangeListener { _, on -> onChange(on) }
         }
