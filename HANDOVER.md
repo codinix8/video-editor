@@ -12,7 +12,9 @@ mit "Baba Regenbogen"-Rahmen), Mosaik (2–4 Kacheln, je Kamera/Bild/Video, live
 Untertitel per Whisper auf dem Gerät, Schnitt in der Review, Export bis 4K. Kein Konto, kein Upload, keine Werbung.
 Monetarisierung: **BabaCut Pro** (Abo, Google Play Billing).
 
-Inhaber/Marke: codinix8 (Firma "Codinix", Play-Console-Konto "Dev Team Z", privates Konto).
+Inhaber/Marke: codinix8. Play-Console-Konto bisher "Dev Team Z" (privat, ID 9190209253211992615); seit 13.12.2026 neues
+Organisationskonto **ZaPro UG** (ZaPro UG (haftungsbeschränkt), Siedlerstr. 7, 68623 Lampertheim; ID 8813412734356128145,
+`info@za-pro.com`) – App-Übertragung dorthin geplant, siehe §5.
 Zielgruppe: Creator; wichtig ist die persische Community (Farsi-Oberfläche, Namen Top/Ali/Baba, "Baba Regenbogen").
 
 ## 2. Repository und Build-Kette
@@ -103,6 +105,15 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
 - Abo in der Console: `babacut_pro` aktiv, Pläne `monthly` (netto so gesetzt, dass DE 2,99 € brutto) und `annual`
   (19,99 € brutto) mit Angebot `trial7`; alter Prepaid-Plan `yearly` inaktiv. Lizenztester: das Konto des Nutzers.
 - Play App Signing aktiv; Upload-Schlüssel `babacut-upload.jks` (Alias `babacut`, gültig bis 2054) liegt beim Nutzer.
+  **Nur `.aab` über den internen Test testen** – die GitHub-APK trägt die Upload-Signatur, überschreibt die Store-Fassung
+  und verliert BabaCut Pro (Owner 13.12.; Abhilfe: deinstallieren, aus dem Store installieren, "Käufe wiederherstellen").
+- Interner Test seit 13.12. auf **86 (1.2.0)** (PR #77, Apple-Design Pass 1); **87** (Pro-Seite aktiv im neuen Design, release-1.2.0-13) am 14.12. gebaut.
+- **Firmenkonto (13.12.):** Organisationskonto "ZaPro UG" angelegt (ID 8813412734356128145, Inhaber `info@za-pro.com`,
+  D-U-N-S 314383270, Zahlungsprofil "ZaPro" auf die Firmendaten umgestellt, 25 $ bezahlt). Erledigt: Händlerstatus (DSA)
+  erklärt, Website babacut.io bestätigt (Search Console). Identitätsprüfung am 15.12. eingereicht (in Prüfung);
+  seit 17.12. vollständig geprüft. **App-Übertragung** aus "Dev Team Z" (Einrichtung → App-Übertragung; braucht neue Konto-ID +
+  Transaktions-ID der 25 $). Altes, geschlossenes Konto "ZaPro" (8905946649699387706) nicht verwenden.
+  Details: `docs/changes/2026-12-13-company-account.md`.
 
 ## 6. Domain, Webseite, E-Mail
 
@@ -112,6 +123,8 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
   Geplant (nicht gebaut): Umbau "Live statt Post-Editing", Vergleichsseite, Blog, Glossar, Presseseite, llms.txt,
   rechtssicheres Impressum (Fragen an den Nutzer: Name/Firma, Anschrift, USt-ID, MStV, Telefon). Werbeaussagen sachlich (UWG).
 - Schrift: Vazirmatn selbst gehostet in `docs/assets/fonts/` (OFL), keine externen Schrift-/CSS-Links.
+- Firmendomain **za-pro.com** (Hosteurope, AutoDNS = `nsXX.domaincontrol.com`): Microsoft 365 (Outlook) für `info@za-pro.com`-Mail
+  und zugleich Google-Workspace-Domain (bestätigt 13.12. per TXT im KIS; "Gmail aktivieren" bewusst nicht ausgeführt).
 - E-Mail: Microsoft 365 Business Basic mit Domain babacut.io; DNS (MX, autodiscover, SPF) bei Hosteurope gesetzt;
   `support@babacut.io` als Alias am freigegebenen Postfach `supporter@`; DKIM noch offen.
 - Optional später: Claude-Code-Routine (geplanter Task) für tägliche Blog-Entwürfe als PR in `claude/`-Branch.
@@ -139,12 +152,11 @@ Mosaik-Videos, Erkennung Ali/Baba, Vorlagen ab der 4., Emojis, Filter ab dem 4.,
 Agent rules: [CLAUDE.md](CLAUDE.md). Record map and rules: [docs/AI_NATION.md](docs/AI_NATION.md); roadmap, decisions, knowledge, known issues and done log are in `docs/`.
 Die Webseite bleibt reines HTML; alle `docs/*.md` sind per Glob ausgeschlossen.
 
-**Aktueller Stand (2026-12-21, Aufgabe 38898408; geprüft gegen `main` fa8f3ba):**
-- `main` hat versionCode 85 / 1.1.6 (PR #74: Segment-Trim, Schleifen-Audio; Merge 986d37b; letzte `app/`-Änderung 01d6849, 05.12.). Neuester Tag bleibt `v1.1.4`; `v1.1.5` wurde nie getaggt (Ursache offen; Entscheidung d44fe515).
-- Store-Build **release-1.1.6-11** (`BabaCut-1.1.6.aab`) per `workflow_dispatch` auf `main` erzeugt. Der Tag `v1.1.6` ließ sich aus der Sitzung nicht pushen (Git-Proxy weist Tag-Refs ab) und ist bitte vom Owner/Hub auf `986d37b` zu setzen.
-- Neuester GitHub-Release ist **release-1.2.0-13** ("BabaCut 1.2.0 (Store-Build 13)", 14.12. 18:22), gebaut per `workflow_dispatch` von `release.yml` auf Branch `agent/design-1-2-0` (versionCode 87 / 1.2.0, letzter Commit 9a74190); `release-1.2.0-12` (05.12.) stammt vom selben Branch. Beide sind nicht auf `main`, ein Tag `v1.2.0` existiert nicht.
-- Play: Produktionszugang laut Owner-Angabe im Chat am 05.12. erteilt, nicht in der Console geprüft. Händlerstatus mit Firmendaten offen.
-- Offen: zwei PR-6-Pläne (docs/DECISIONS.md); Apple-Design-Konzept nur auf Branch `concept/apple-design-2026-12`, Design-Umsetzung nur auf Branch `agent/design-1-2-0` (kein offener PR); Impressum; Konzeptfragen 1–4.
+**Aktueller Stand (2026-12-24):**
+- `main` hat versionCode **91 / 1.3.2** (PR #77, Merge 76a4d9a): Apple-Design Pass 1, Pro-Seite, Untertitel-Fixes, 10-Minuten-Limit, Hintergrundmusik, Zoom der Segmentleiste, Stabilität. Store-Build **release-1.3.2-18** (`BabaCut-1.3.2.aab`), noch nicht in der Play Console hochgeladen. Tags `v1.1.6` und neuer fehlen weiterhin (Git-Proxy weist Tag-Refs ab; bitte Owner/Hub).
+- Musikbibliothek live unter babacut.io/music (6 Titel, per Browser geprüft).
+- Play: **App-Übertragung Dev Team Z → ZaPro UG läuft** (von ZaPro UG angenommen, Status "Pending" seit 24.12.). Bis zum Abschluss nichts hochladen. Testgruppen ziehen nicht mit um. Bankkonto im Zahlungsprofil ZaPro noch unbestätigt.
+- Offen: zwei ungeklärte Abstürze (Bericht vom Owner), zwei PR-6-Pläne (docs/DECISIONS.md), Impressum, Konzeptfragen 1–4.
 - Der Owner verlangt, die Dokumentation nach jedem Schritt vollständig nachzuziehen (Chat, 05.12.).
 
-**Nächste Schritte:** interner Test von 1.1.6 durch den Owner → Tag `v1.1.6` → gestaffelter Rollout. Parallel: Firmendaten (Händlerstatus, Impressum), PR-6-Plan wählen, Apple-Design nach Konzept.
+**Nächste Schritte:** Abschluss der Übertragung abwarten → internen Test im Konto ZaPro UG neu einrichten (Tester neu einladen) → 1.3.2 hochladen → Gerätetest → gestaffelter Rollout. Parallel: Bankbestätigung, Impressum mit Firmendaten, danach 1.4 (Musik-Ducking, Vorhören).
